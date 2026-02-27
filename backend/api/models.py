@@ -1,0 +1,58 @@
+from django.conf import settings
+from django.db import models
+
+class Community(models.Model):
+    name = models.CharField(max_length=200)
+    city = models.CharField(max_length=120)
+    state = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("city", "state")
+        ordering = ["state", "city", "name"]
+
+    def __str__(self):
+        return f"{self.city}, {self.state}"
+
+class Profile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    display_name = models.CharField(max_length=120)
+    skill_description = models.TextField(blank=True)
+    city = models.CharField(max_length=120, blank=True)
+    state = models.CharField(max_length=120, blank=True)
+    community = models.ForeignKey(Community, null=True, blank=True, on_delete=models.SET_NULL, related_name="members")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.display_name or self.user.username
+
+class Post(models.Model):
+    author = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="posts")
+    community = models.ForeignKey(Community, on_delete=models.CASCADE, related_name="posts")
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+class MessageThread(models.Model):
+    a = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="threads_a")
+    b = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="threads_b")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("a", "b")
+
+    @staticmethod
+    def normalize_pair(p1, p2):
+        # stable ordering for unique constraint
+        return (p1, p2) if p1.id <= p2.id else (p2, p1)
+
+class Message(models.Model):
+    thread = models.ForeignKey(MessageThread, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="sent_messages")
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]

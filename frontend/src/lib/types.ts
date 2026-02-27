@@ -1,0 +1,36 @@
+export type Community = {
+  id: number;
+  name: string;
+  city: string;
+  state: string;
+  member_count: number;
+  post_count: number;
+  created_at: string;
+};
+
+export type Profile = {
+  id: number;
+  user: { id: number; username: string };
+  display_name: string;
+  skill_description: string;
+  city: string;
+  state: string;
+  community: Community | null;
+  created_at: string;
+};
+
+export type Post = {
+  id: number;
+  author: Profile;
+  community: Community;
+  content: string;
+  created_at: string;
+};
+
+export type Thread = {
+  id: number;
+  a: Profile;
+  b: Profile;
+  messages: { id:number; sender: Profile; body: string; created_at: string }[];
+  created_at: string;
+};
