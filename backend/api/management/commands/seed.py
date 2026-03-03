@@ -10,6 +10,7 @@ class Command(BaseCommand):
             ("alex", "Alex Rivera", "Guitar lessons & basic music theory", "San Jose", "CA"),
             ("maya", "Maya Chen", "Resume reviews + interview practice", "San Jose", "CA"),
             ("sam", "Sam Patel", "Carpentry / small home repairs", "Oakland", "CA"),
+            ("alexis", "Alexis Gutierrez", "Automotive Mechanic", "Montclair", "CA"),
         ]
         password = "password123"
 
@@ -38,11 +39,13 @@ class Command(BaseCommand):
         alex = User.objects.get(username="alex").profile
         maya = User.objects.get(username="maya").profile
         sam = User.objects.get(username="sam").profile
+        alexis = User.objects.get(username="alexis").profile
 
         if not Post.objects.exists():
             Post.objects.create(author=alex, community=alex.community, content="Hey! I can teach beginner guitar. DM me!")
             Post.objects.create(author=maya, community=maya.community, content="Happy to review resumes this week. Post or message.")
             Post.objects.create(author=sam, community=sam.community, content="I can help fix shelves/doors on weekends.")
+            Post.objects.create(author=alexis, community=alexis.community, content="I can help with basic car maintenance and repairs. Let me know if you need help!")
 
         # sample thread + messages
         a, b = MessageThread.normalize_pair(alex, maya)
