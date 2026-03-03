@@ -18,7 +18,7 @@ function Nav() {
       <div className="inner">
         <Link to="/" className="row" style={{ gap: 8 }}>
           <span style={{ fontWeight: 800 }}>Community Share</span>
-          <span className="pill muted">React + Django</span>
+          <span className="pill muted">Demo</span>
         </Link>
 
         <div style={{ flex: 1 }} />
