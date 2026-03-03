@@ -1,57 +1,236 @@
 # Community Share (React + Django) Prototype
 
 This is a runnable full-stack prototype:
-- Django + Django REST Framework backend (JWT auth)
-- React (Vite) frontend
 
-## Prereqs
-- Python 3.10+
-- Node.js 18+
+- **Backend:** Django + Django REST Framework (JWT auth)
+- **Frontend:** React (Vite)
+- **Database:** SQLite (development)
 
-## Quick start (dev)
+---
 
-### 1) Backend
+# 🛠 Prerequisites
+
+All group members must have:
+
+- **Python 3.10+** (3.12 recommended)
+- **Node.js 18+**
+- Git
+
+Check versions:
+
 ```bash
-cd backend
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-# source .venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env  # Windows: copy .env.example .env
-python manage.py migrate
-python manage.py seed
-python manage.py runserver
+python --version
+node -v
 ```
 
-Backend runs at: http://127.0.0.1:8000
+Mac users may need:
 
-### 2) Frontend
-Open a new terminal:
+```bash
+python3 --version
+```
+
+---
+
+# 🚀 First-Time Setup (Run Once Only)
+
+After cloning the repository:
+
+```bash
+git clone <your-repo-url>
+cd <repo-folder>
+```
+
+---
+
+# 🔹 1) Backend Setup (Django)
+
+Go into the backend folder:
+
+```bash
+cd backend
+```
+
+## Windows
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+copy .env.example .env
+python manage.py migrate
+python manage.py seed
+```
+
+## macOS / Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+cp .env.example .env
+python3 manage.py migrate
+python3 manage.py seed
+```
+
+Backend runs at:
+
+```
+http://127.0.0.1:8000
+```
+
+Leave this terminal running when developing.
+
+---
+
+# 🔹 2) Frontend Setup (React)
+
+Open a **new terminal**:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend runs at: http://127.0.0.1:5173
+Frontend runs at:
 
-## Demo users (seeded)
+```
+http://localhost:5173
+```
+
+Open that in your browser.
+
+---
+
+# 👤 Demo Users (Seeded)
+
+After running `python manage.py seed`, you can log in with:
+
 - alex / password123
 - maya / password123
 - sam / password123
 
-## Features
+---
+
+# 🔁 Running the App After First Setup
+
+You DO NOT need to reinstall everything again.
+
+Each time you want to start the app:
+
+---
+
+## Step 1 – Start Backend
+
+### Windows
+
+```powershell
+cd backend
+.venv\Scripts\activate
+python manage.py runserver
+```
+
+### Mac
+
+```bash
+cd backend
+source .venv/bin/activate
+python3 manage.py runserver
+```
+
+---
+
+## Step 2 – Start Frontend (New Terminal)
+
+```bash
+cd frontend
+npm run dev
+```
+
+---
+
+# 🛑 Stopping the App
+
+In each terminal:
+
+```
+CTRL + C
+```
+
+---
+
+# ❗ Important Notes for Group Members
+
+- Backend and frontend must BOTH be running in development.
+- The database is local (SQLite).
+- Do NOT commit:
+  - `.venv`
+  - `node_modules`
+  - `.env`
+  - `db.sqlite3`
+
+---
+
+# 🧯 Troubleshooting
+
+## If `.venv` breaks (common after moving folders)
+
+Delete and recreate it.
+
+### Windows
+
+```powershell
+cd backend
+Remove-Item -Recurse -Force .venv
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+```
+
+### Mac
+
+```bash
+cd backend
+rm -rf .venv
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
+
+---
+
+## If Python version issues occur
+
+Recommended version: **Python 3.12**
+
+Check installed versions:
+
+```bash
+py -0p
+```
+
+---
+
+# 📦 Features
+
 - Profiles with skill description + general location
 - Communities by (city, state) and auto-join on profile save
 - Posts in communities
 - Messaging between profiles
 - Search profiles and communities
 
-## Switching to a “real” database
-This project uses SQLite by default. To use Postgres:
-1) Set `DATABASE_URL` in `backend/.env`
-2) Install `psycopg[binary]`
-3) Update `communityshare/settings.py` (see comments there)
+---
+
+# 🗄 Switching to a “Real” Database (Optional)
+
+This project uses SQLite by default.
+
+To switch to Postgres:
+
+1. Set `DATABASE_URL` in `backend/.env`
+2. Install:
+   ```
+   pip install psycopg[binary]
+   ```
+3. Update `communityshare/settings.py`
+
