@@ -12,6 +12,8 @@ class Command(BaseCommand):
             ("sam", "Sam Patel", "Carpentry / small home repairs", "Oakland", "CA"),
             ("alexis", "Alexis Gutierrez", "Automotive Mechanic", "Montclair", "CA"),
             ("ethan", "Ethan Henderson", "Coding Lessons", "Carson", "CA"),
+            ("jesse","Jesse Quintero","Mechanical maintenance and Computer Building","Paramount","CA")
+            ("esteban", "Esteban Nino", "Cook and Tutor", "Los Angeles", "CA")
         ]
         password = "password123"
 
@@ -49,6 +51,7 @@ class Command(BaseCommand):
             Post.objects.create(author=sam, community=sam.community, content="I can help fix shelves/doors on weekends.")
             Post.objects.create(author=alexis, community=alexis.community, content="I can help with basic car maintenance and repairs. Let me know if you need help!")
             Post.objects.create(author=ethan, community=ethan.community, content="I can teach you how to code in Python. Message me!")
+            Post.objects.create(author=esteban, community=esteban.community, content="Need something hearty to eat or help with assignments, reach out!")
 
         # sample thread + messages
         a, b = MessageThread.normalize_pair(alex, maya)
