@@ -12,6 +12,7 @@ class Command(BaseCommand):
             ("sam", "Sam Patel", "Carpentry / small home repairs", "Oakland", "CA"),
             ("alexis", "Alexis Gutierrez", "Automotive Mechanic", "Montclair", "CA"),
             ("ethan", "Ethan Henderson", "Coding Lessons", "Carson", "CA"),
+            ("Jesse","Jesse Quintero","Mechanical maintenance and Computer Building","Paramount","CA")
         ]
         password = "password123"
 
