@@ -44,6 +44,7 @@ class Command(BaseCommand):
         sam = User.objects.get(username="sam").profile
         alexis = User.objects.get(username="alexis").profile
         ethan = User.objects.get(username="ethan").profile
+        jesse = User.objects.get(username="jesse").profile
 
         if not Post.objects.exists():
             Post.objects.create(author=alex, community=alex.community, content="Hey! I can teach beginner guitar. DM me!")
@@ -52,6 +53,7 @@ class Command(BaseCommand):
             Post.objects.create(author=alexis, community=alexis.community, content="I can help with basic car maintenance and repairs. Let me know if you need help!")
             Post.objects.create(author=ethan, community=ethan.community, content="I can teach you how to code in Python. Message me!")
             Post.objects.create(author=esteban, community=esteban.community, content="Need something hearty to eat or help with assignments, reach out!")
+            Post.objects.create(author=jesse, community=jesse.community, content="I can help with mechanical maintenance and computer building. Let me know if you need assistance!")
 
         # sample thread + messages
         a, b = MessageThread.normalize_pair(alex, maya)
