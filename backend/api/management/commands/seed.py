@@ -41,7 +41,7 @@ class Command(BaseCommand):
         maya = User.objects.get(username="maya").profile
         sam = User.objects.get(username="sam").profile
         alexis = User.objects.get(username="alexis").profile
-        ethan = User.object.get(username="ethan").profile
+        ethan = User.objects.get(username="ethan").profile
 
         if not Post.objects.exists():
             Post.objects.create(author=alex, community=alex.community, content="Hey! I can teach beginner guitar. DM me!")

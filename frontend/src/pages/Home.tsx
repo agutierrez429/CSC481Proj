@@ -52,9 +52,11 @@ export default function Home() {
               <Link className="btn" to="/login">Log in</Link>
               <Link className="btn secondary" to="/register">Create account</Link>
             </div>
+            {/*
             <p className="muted" style={{ marginTop: 12 }}>
               Tip: run <code>python manage.py seed</code> to get demo users (alex/maya/sam).
             </p>
+            */}
           </>
         )}
       </div>
