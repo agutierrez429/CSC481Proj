@@ -12,7 +12,7 @@ class Command(BaseCommand):
             ("sam", "Sam Patel", "Carpentry / small home repairs", "Oakland", "CA"),
             ("alexis", "Alexis Gutierrez", "Automotive Mechanic", "Montclair", "CA"),
             ("ethan", "Ethan Henderson", "Coding Lessons", "Carson", "CA"),
-            ("jesse","Jesse Quintero","Mechanical maintenance and Computer Building","Paramount","CA")
+            ("jesse","Jesse Quintero","Mechanical maintenance and Computer Building","Paramount","CA"),
             ("esteban", "Esteban Nino", "Cook and Tutor", "Los Angeles", "CA")
         ]
         password = "password123"
@@ -44,6 +44,7 @@ class Command(BaseCommand):
         sam = User.objects.get(username="sam").profile
         alexis = User.objects.get(username="alexis").profile
         ethan = User.objects.get(username="ethan").profile
+        esteban = User.objects.get(username="esteban").profile
         jesse = User.objects.get(username="jesse").profile
 
         if not Post.objects.exists():
@@ -62,4 +63,4 @@ class Command(BaseCommand):
             Message.objects.create(thread=thread, sender=alex, body="Hi Maya—could you review my resume?")
             Message.objects.create(thread=thread, sender=maya, body="Sure! Send it over and tell me what roles you're applying for.")
 
-        self.stdout.write(self.style.SUCCESS("Seed complete. Demo users: alex/maya/sam (password123)"))
+        self.stdout.write(self.style.SUCCESS("Seed complete. Demo users: alex/maya/sam/ethan/esteban/jesse (password123)"))
