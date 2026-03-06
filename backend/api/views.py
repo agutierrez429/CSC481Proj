@@ -51,6 +51,12 @@ def me(request):
     profile = request.user.profile
     return Response(ProfileSerializer(profile).data)
 
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_account(request):
+    request.user.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
 class CommunityViewSet(viewsets.ModelViewSet):
     queryset = Community.objects.all()
     serializer_class = CommunitySerializer
