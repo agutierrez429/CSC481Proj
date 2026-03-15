@@ -100,6 +100,13 @@ http://localhost:5173
 
 Open that in your browser.
 
+Optional Google sign-in setup:
+
+- Add `GOOGLE_OAUTH_CLIENT_ID` to `backend/.env`
+- Add `VITE_GOOGLE_CLIENT_ID` to `frontend/.env`
+- Use the same Google Web application client ID for both
+- Install backend dependencies again after pulling this change: `python -m pip install -r requirements.txt`
+
 ---
 
 # 👤 Demo Users (Seeded)
@@ -233,4 +240,3 @@ To switch to Postgres:
    pip install psycopg[binary]
    ```
 3. Update `communityshare/settings.py`
-
