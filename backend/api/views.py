@@ -1,9 +1,13 @@
 from django.contrib.auth.models import User
 from django.db.models import Q
+from django.db import transaction
+from django.utils.text import slugify
 from rest_framework import viewsets, status
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+from django.conf import settings
 
 from .models import Community, Profile, Post, MessageThread, Message
 from .serializers import (
@@ -22,6 +26,18 @@ def get_or_create_community(city: str, state: str) -> Community | None:
         defaults={"name": f"{city}, {state}"}
     )
     return community
+
+
+def build_unique_username(email: str, name: str) -> str:
+    base = slugify((email or "").split("@", 1)[0]) or slugify(name) or "googleuser"
+    base = base[:140]
+    username = base
+    suffix = 1
+    while User.objects.filter(username=username).exists():
+      suffix_text = str(suffix)
+      username = f"{base[:150 - len(suffix_text) - 1]}-{suffix_text}"
+      suffix += 1
+    return username
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -44,6 +60,76 @@ def register(request):
         community=community,
     )
     return Response({"detail": "Registered."}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def google_auth(request):
+    credential = (request.data.get("credential") or "").strip()
+    if not credential:
+        return Response({"detail": "Google credential is required."}, status=400)
+    if not settings.GOOGLE_OAUTH_CLIENT_ID:
+        return Response({"detail": "Google sign-in is not configured on the server."}, status=503)
+
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token
+    except ImportError:
+        return Response({"detail": "Google auth support is not installed on the server."}, status=503)
+
+    try:
+        idinfo = id_token.verify_oauth2_token(
+            credential,
+            google_requests.Request(),
+            settings.GOOGLE_OAUTH_CLIENT_ID,
+        )
+    except ValueError:
+        return Response({"detail": "Invalid Google sign-in token."}, status=400)
+
+    if idinfo.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
+        return Response({"detail": "Invalid Google token issuer."}, status=400)
+    if not idinfo.get("email_verified"):
+        return Response({"detail": "Google account email is not verified."}, status=400)
+
+    email = (idinfo.get("email") or "").strip().lower()
+    if not email:
+        return Response({"detail": "Google account did not provide an email."}, status=400)
+
+    display_name = (idinfo.get("name") or email.split("@", 1)[0]).strip()
+
+    with transaction.atomic():
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            user = User.objects.create_user(
+                username=build_unique_username(email, display_name),
+                email=email,
+            )
+        elif not user.email:
+            user.email = email
+            user.save(update_fields=["email"])
+
+        profile, created = Profile.objects.get_or_create(
+            user=user,
+            defaults={
+                "display_name": display_name,
+                "skill_description": "",
+                "city": "",
+                "state": "",
+                "community": None,
+            },
+        )
+
+        if not created and not profile.display_name.strip():
+            profile.display_name = display_name
+            profile.save(update_fields=["display_name"])
+
+    refresh = RefreshToken.for_user(user)
+    return Response({
+        "access": str(refresh.access_token),
+        "refresh": str(refresh),
+        "profile": ProfileSerializer(profile).data,
+        "created": created,
+    })
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
