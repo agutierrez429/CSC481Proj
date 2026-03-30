@@ -8,7 +8,23 @@ class CommunitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Community
-        fields = ["id", "name", "city", "state", "member_count", "post_count", "created_at"]
+        fields = [
+            "id",
+            "name",
+            "city",
+            "state",
+            "latitude",
+            "longitude",
+            "member_count",
+            "post_count",
+            "members",
+            "created_at",
+        ]
+
+class CommunityMemberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Profile
+        fields = ["id", "display_name", "latitude", "longitude"]
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
