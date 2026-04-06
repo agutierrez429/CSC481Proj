@@ -19,10 +19,29 @@ class ProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     community = CommunitySerializer(read_only=True)
     community_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
+    profile_picture_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
-        fields = ["id", "user", "display_name", "skill_description", "city", "state", "community", "community_id", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "display_name",
+            "skill_description",
+            "city",
+            "state",
+            "community",
+            "community_id",
+            "profile_picture",
+            "profile_picture_url",
+            "created_at",
+        ]
+
+    def get_profile_picture_url(self, obj):
+        request = self.context.get("request")
+        if obj.profile_picture and request:
+            return request.build_absolute_uri(obj.profile_picture.url)
+        return None
 
 class PostSerializer(serializers.ModelSerializer):
     author = ProfileSerializer(read_only=True)

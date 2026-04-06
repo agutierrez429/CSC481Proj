@@ -21,6 +21,7 @@ class Profile(models.Model):
     city = models.CharField(max_length=120, blank=True)
     state = models.CharField(max_length=120, blank=True)
     community = models.ForeignKey(Community, null=True, blank=True, on_delete=models.SET_NULL, related_name="members")
+    profile_picture = models.ImageField(upload_to="profile_pictures/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

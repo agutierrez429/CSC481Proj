@@ -16,6 +16,8 @@ export type Profile = {
   city: string;
   state: string;
   community: Community | null;
+  profile_picture: string | null;
+  profile_picture_url: string | null;
   created_at: string;
 };
 
@@ -31,6 +33,6 @@ export type Thread = {
   id: number;
   a: Profile;
   b: Profile;
-  messages: { id:number; sender: Profile; body: string; created_at: string }[];
+  messages: { id: number; sender: Profile; body: string; created_at: string }[];
   created_at: string;
 };
