@@ -17,11 +17,9 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
-
     "api",
 ]
 
@@ -56,19 +54,12 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "communityshare.wsgi.application"
 
-# Database
-# Default: SQLite for quick setup
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
     }
 }
-# If you want Postgres, you can switch like:
-# DATABASES = {
-#   "default": dj_database_url.config(default=os.getenv("DATABASE_URL"))
-# }
-# and add dj-database-url + psycopg[binary] to requirements.txt
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -83,6 +74,9 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]

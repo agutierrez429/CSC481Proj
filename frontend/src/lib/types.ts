@@ -27,6 +27,8 @@ export type Profile = {
   city: string;
   state: string;
   community: Community | null;
+  profile_picture: string | null;
+  profile_picture_url: string | null;
   created_at: string;
 };
 

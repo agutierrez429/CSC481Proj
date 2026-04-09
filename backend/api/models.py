@@ -25,6 +25,7 @@ class Profile(models.Model):
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     community = models.ForeignKey(Community, null=True, blank=True, on_delete=models.SET_NULL, related_name="members")
+    profile_picture = models.ImageField(upload_to="profile_pictures/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
