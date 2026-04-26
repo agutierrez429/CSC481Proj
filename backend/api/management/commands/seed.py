@@ -1,21 +1,12 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
 from api.models import Profile, Community, Post, MessageThread, Message
-
+from api.locations import get_city_coords
 
 class Command(BaseCommand):
     help = "Seed demo users/data"
 
     def handle(self, *args, **options):
-        CITY_COORDS = {
-            ("San Jose", "CA"): (37.3382, -121.8863),
-            ("Oakland", "CA"): (37.8044, -122.2711),
-            ("Montclair", "CA"): (34.0775, -117.6898),
-            ("Carson", "CA"): (33.8317, -118.2820),
-            ("Paramount", "CA"): (33.8895, -118.1598),
-            ("Los Angeles", "CA"): (34.0522, -118.2437),
-        }
-
         demo = [
             ("alex", "Alex Rivera", "Guitar lessons & basic music theory", "San Jose", "CA", 37.3388, -121.8855),
             ("maya", "Maya Chen", "Resume reviews + interview practice", "San Jose", "CA", 37.3369, -121.8882),
@@ -26,7 +17,6 @@ class Command(BaseCommand):
             ("esteban", "Esteban Nino", "Cook and Tutor", "Los Angeles", "CA", 34.0530, -118.2442),
             ("ant", "Anthony Chavez", "Super Smash Bro's Ultimate", "Los Angeles", "CA", 34.0510, -118.2428),
         ]
-
         password = "password123"
 
         for username, display_name, skill, city, state, profile_lat, profile_lng in demo:
@@ -35,33 +25,28 @@ class Command(BaseCommand):
                 user.set_password(password)
                 user.save()
 
-            lat, lng = CITY_COORDS.get((city, state), (None, None))
-
+            latitude, longitude = get_city_coords(city, state)
             community, community_created = Community.objects.get_or_create(
                 city=city,
                 state=state,
                 defaults={
                     "name": f"{city}, {state}",
-                    "latitude": lat,
-                    "longitude": lng,
+                    "latitude": latitude,
+                    "longitude": longitude,
                 },
             )
-
             if not community_created:
-                changed = False
+                changed_fields = []
+                if community.latitude is None and latitude is not None:
+                    community.latitude = latitude
+                    changed_fields.append("latitude")
+                if community.longitude is None and longitude is not None:
+                    community.longitude = longitude
+                    changed_fields.append("longitude")
+                if changed_fields:
+                    community.save(update_fields=changed_fields)
 
-                if community.latitude is None and lat is not None:
-                    community.latitude = lat
-                    changed = True
-
-                if community.longitude is None and lng is not None:
-                    community.longitude = lng
-                    changed = True
-
-                if changed:
-                    community.save()
-
-            Profile.objects.get_or_create(
+            profile, profile_created = Profile.objects.get_or_create(
                 user=user,
                 defaults={
                     "display_name": display_name,
@@ -71,8 +56,21 @@ class Command(BaseCommand):
                     "latitude": profile_lat,
                     "longitude": profile_lng,
                     "community": community,
-                },
+                }
             )
+            if not profile_created:
+                changed_fields = []
+                if profile.latitude is None:
+                    profile.latitude = profile_lat
+                    changed_fields.append("latitude")
+                if profile.longitude is None:
+                    profile.longitude = profile_lng
+                    changed_fields.append("longitude")
+                if profile.community_id is None:
+                    profile.community = community
+                    changed_fields.append("community")
+                if changed_fields:
+                    profile.save(update_fields=changed_fields)
 
         # simple posts
         alex = User.objects.get(username="alex").profile
@@ -97,13 +95,8 @@ class Command(BaseCommand):
         # sample thread + messages
         a, b = MessageThread.normalize_pair(alex, maya)
         thread, _ = MessageThread.objects.get_or_create(a=a, b=b)
-
         if not thread.messages.exists():
-            Message.objects.create(thread=thread, sender=alex, body="Hi Maya—could you review my resume?")
+            Message.objects.create(thread=thread, sender=alex, body="Hi Maya, could you review my resume?")
             Message.objects.create(thread=thread, sender=maya, body="Sure! Send it over and tell me what roles you're applying for.")
 
-        self.stdout.write(
-            self.style.SUCCESS(
-                "Seed complete. Demo users: alex/maya/sam/alexis/ethan/esteban/jesse/ant (password123)"
-            )
-        )
+        self.stdout.write(self.style.SUCCESS("Seed complete. Demo users: alex/maya/sam/alexis/ethan/esteban/jesse/ant (password123)"))

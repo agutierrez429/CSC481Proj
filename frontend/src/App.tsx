@@ -1,81 +1,137 @@
-import React from 'react';
-import { Routes, Route, Link, useNavigate } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { queryClient } from './lib/queryClient';
-import { api, setToken, getToken } from './lib/api';
-import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Profiles from './pages/Profiles';
-import Communities from './pages/Communities';
-import CommunityFeed from './pages/CommunityFeed';
-import Messages from './pages/Messages';
-import 'leaflet/dist/leaflet.css';
+import React, { useEffect, useRef, useState } from "react";
+import { Routes, Route, Link } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./lib/queryClient";
+import { AUTH_TOKEN_CHANGED_EVENT, api, getToken } from "./lib/api";
+import { getOtherProfile, getUnreadThreadIds } from "./lib/messageNotifications";
+import type { Profile, Thread } from "./lib/types";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Profiles from "./pages/Profiles";
+import Communities from "./pages/Communities";
+import CommunityFeed from "./pages/CommunityFeed";
+import Messages from "./pages/Messages";
+import MyProfile from "./pages/MyProfile";
+import ProfileDetail from "./pages/ProfileDetail";
+import PasswordReset from "./pages/PasswordReset";
+import logoUrl from "../assets/logo.png";
+import "leaflet/dist/leaflet.css";
 
 function Nav() {
-  const nav = useNavigate();
-  const authed = !!getToken();
+  const [token, setAuthToken] = useState(() => getToken());
+  const authed = !!token;
+  const [me, setMe] = useState<Profile | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const notifiedMessageIdsRef = useRef<Record<number, number>>({});
 
-  async function deleteAccount() {
-    const confirmed = window.confirm(
-      'Delete your account permanently? This cannot be undone.',
-    );
-    if (!confirmed) return;
+  async function loadNotifications() {
+    if (!authed) {
+      setMe(null);
+      setUnreadCount(0);
+      notifiedMessageIdsRef.current = {};
+      return;
+    }
 
     try {
-      await api.delete('/auth/delete/');
-      setToken(null);
-      nav('/');
+      const [meRes, threadsRes] = await Promise.all([
+        api.get("/auth/me/"),
+        api.get("/threads/"),
+      ]);
+
+      const nextMe = meRes.data;
+      const threads: Thread[] = threadsRes.data;
+      setMe(nextMe);
+      const unreadThreadIds = getUnreadThreadIds(threads, nextMe);
+      setUnreadCount(unreadThreadIds.length);
+
+      if (typeof window === "undefined" || !("Notification" in window)) return;
+      if (Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+        return;
+      }
+      if (Notification.permission !== "granted") return;
+
+      threads.forEach((thread) => {
+        const latestMessage = thread.messages.length
+          ? thread.messages[thread.messages.length - 1]
+          : null;
+        if (!latestMessage || latestMessage.sender.id === nextMe.id) return;
+        if (!unreadThreadIds.includes(thread.id)) return;
+
+        const previousNotifiedMessageId = notifiedMessageIdsRef.current[thread.id] || 0;
+        if (latestMessage.id <= previousNotifiedMessageId) return;
+
+        notifiedMessageIdsRef.current[thread.id] = latestMessage.id;
+        const otherProfile = getOtherProfile(thread, nextMe);
+        new Notification(`New message from ${otherProfile?.display_name || "someone"}`, {
+          body: latestMessage.body,
+        });
+      });
     } catch {
-      window.alert('Could not delete account right now. Please try again.');
+      setUnreadCount(0);
     }
   }
 
+  useEffect(() => {
+    loadNotifications();
+    if (!authed) return;
+
+    const intervalId = window.setInterval(loadNotifications, 15000);
+    return () => window.clearInterval(intervalId);
+  }, [authed]);
+
+  useEffect(() => {
+    const syncToken = () => setAuthToken(getToken());
+    window.addEventListener(AUTH_TOKEN_CHANGED_EVENT, syncToken);
+    window.addEventListener("storage", syncToken);
+    return () => {
+      window.removeEventListener(AUTH_TOKEN_CHANGED_EVENT, syncToken);
+      window.removeEventListener("storage", syncToken);
+    };
+  }, []);
+
   return (
-    <div className='nav'>
-      <div className='inner'>
-        <Link to='/' className='row' style={{ gap: 8 }}>
+    <div className="nav">
+      <div className="inner">
+        <Link to="/" className="row" style={{ gap: 8 }}>
+          <img className="nav-logo" src={logoUrl} alt="" />
           <span style={{ fontWeight: 800 }}>Community Share</span>
         </Link>
 
         <div style={{ flex: 1 }} />
 
-        <Link to='/profiles' className='pill'>
-          Profiles
-        </Link>
-        <Link to='/communities' className='pill'>
-          Communities
-        </Link>
+        <Link to="/profiles" className="pill">Profiles</Link>
+        <Link to="/communities" className="pill">Communities</Link>
         {authed && (
-          <Link to='/messages' className='pill'>
-            Messages
+          <Link to="/messages" className="pill">
+            Messages{unreadCount ? ` (${unreadCount})` : ""}
           </Link>
         )}
 
-        {authed ? (
-          <div className='row'>
-            <button
-              className='btn secondary'
-              onClick={() => {
-                setToken(null);
-                nav('/login');
-              }}
-            >
-              Log out
-            </button>
-            <button
-              className='btn secondary'
-              onClick={deleteAccount}
-              style={{ border: '1px solid #b84a5f', color: '#ffd7de' }}
-            >
-              Delete account
-            </button>
-          </div>
-        ) : (
-          <Link to='/login' className='btn'>
-            Log in
+        {authed && (
+          <Link
+            to="/my-profile"
+            className="nav-avatar-link"
+            aria-label="My profile"
+            title="My Profile"
+          >
+            {me?.profile_picture_url ? (
+              <img
+                className="nav-avatar-image"
+                src={me.profile_picture_url}
+                alt={`${me.display_name}'s profile`}
+              />
+            ) : (
+              <span className="nav-avatar-fallback">
+                {me?.display_name?.charAt(0).toUpperCase() || "?"}
+              </span>
+            )}
           </Link>
+        )}
+
+        {authed ? null : (
+          <Link to="/login" className="btn">Log in</Link>
         )}
       </div>
     </div>
@@ -86,18 +142,20 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Nav />
-      <div className='container'>
+      <div className="container">
         <Routes>
-          <Route path='/' element={<Home />} />
-          <Route path='/login' element={<Login />} />
-          <Route path='/register' element={<Register />} />
-          <Route path='/profiles' element={<Profiles />} />
-          <Route path='/communities' element={<Communities />} />
-          <Route path='/communities/:id' element={<CommunityFeed />} />
-          <Route path='/messages' element={<Messages />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/password-reset" element={<PasswordReset />} />
+          <Route path="/profiles" element={<Profiles />} />
+          <Route path="/profiles/:id" element={<ProfileDetail />} />
+          <Route path="/my-profile" element={<MyProfile />} />
+          <Route path="/communities" element={<Communities />} />
+          <Route path="/communities/:id" element={<CommunityFeed />} />
+          <Route path="/messages" element={<Messages />} />
         </Routes>
       </div>
-      {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
     </QueryClientProvider>
   );
 }

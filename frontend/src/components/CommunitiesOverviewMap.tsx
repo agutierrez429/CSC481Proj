@@ -1,9 +1,8 @@
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
-import { Link } from 'react-router-dom';
-import { useEffect } from 'react';
-import L from 'leaflet';
-import type { Community } from '../lib/types';
-import { useMap } from 'react-leaflet';
+import { useEffect } from "react";
+import L from "leaflet";
+import { Link } from "react-router-dom";
+import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import type { Community } from "../lib/types";
 
 type Props = {
   communities: Community[];
@@ -36,10 +35,10 @@ function FitBounds({ communities }: { communities: Community[] }) {
 }
 
 const markerIcon = L.icon({
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
   iconRetinaUrl:
-    'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
   iconSize: [25, 41],
   iconAnchor: [12, 41],
 });
@@ -55,16 +54,16 @@ export default function CommunitiesOverviewMap({
   if (validCommunities.length === 0) return null;
 
   return (
-    <div className='communities-overview-map' style={{ height, width: '100%' }}>
+    <div className="communities-map-shell" style={{ height, width: "100%" }}>
       <MapContainer
         center={[36.7783, -119.4179]}
         zoom={6}
         scrollWheelZoom={false}
-        style={{ height: '100%', width: '100%' }}
+        style={{ height: "100%", width: "100%" }}
       >
         <TileLayer
-          attribution='&copy; OpenStreetMap contributors'
-          url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+          attribution="&copy; OpenStreetMap contributors"
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
         <FitBounds communities={validCommunities} />
@@ -84,8 +83,7 @@ export default function CommunitiesOverviewMap({
                   {community.city}, {community.state}
                 </strong>
                 <div style={{ marginTop: 6 }}>
-                  {community.member_count} members · {community.post_count}{' '}
-                  posts
+                  {community.member_count} members - {community.post_count} posts
                 </div>
                 <div style={{ marginTop: 8 }}>
                   <Link to={`/communities/${community.id}`}>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import type { Thread, Profile } from "../lib/types";
+import { getOtherProfile, getUnreadThreadIds, markThreadSeen } from "../lib/messageNotifications";
 
 function useQueryParam(name: string) {
   return useMemo(() => new URLSearchParams(window.location.search).get(name), [name, window.location.search]);
@@ -17,26 +18,31 @@ export default function Messages() {
     const res = await api.get("/threads/");
     setThreads(res.data);
   }
+
   async function loadMe() {
     const res = await api.get("/auth/me/");
     setMe(res.data);
   }
 
   useEffect(() => {
-    load(); loadMe();
+    load();
+    loadMe();
+    const intervalId = window.setInterval(load, 10000);
+    return () => window.clearInterval(intervalId);
   }, []);
 
   useEffect(() => {
     if (!threads.length) return;
     const id = threadParam ? Number(threadParam) : null;
-    const found = id ? threads.find(t => t.id === id) : threads[0];
+    const found = id ? threads.find((thread) => thread.id === id) : threads[0];
     setActive(found || null);
   }, [threads, threadParam]);
 
-  async function openThread(t: Thread) {
-    setActive(t);
+  async function openThread(thread: Thread) {
+    setActive(thread);
+    markThreadSeen(thread);
     const url = new URL(window.location.href);
-    url.searchParams.set("thread", String(t.id));
+    url.searchParams.set("thread", String(thread.id));
     window.history.replaceState({}, "", url.toString());
   }
 
@@ -50,48 +56,54 @@ export default function Messages() {
 
   const other = useMemo(() => {
     if (!active || !me) return null;
-    return active.a.id === me.id ? active.b : active.a;
+    return getOtherProfile(active, me);
   }, [active, me]);
 
+  const unreadThreadIds = useMemo(() => getUnreadThreadIds(threads, me), [threads, me]);
+
+  useEffect(() => {
+    if (!active) return;
+    markThreadSeen(active);
+  }, [active]);
+
   return (
-    <div className="grid2">
-      <div className="card">
+    <div className="grid2 messages-layout page-fade">
+      <div className="card thread-panel">
         <h2 style={{ marginTop: 0 }}>Threads</h2>
         <div className="list">
-          {threads.map(t => (
+          {threads.map((thread) => (
             <button
-              key={t.id}
-              className={"pill"}
-              style={{
-                textAlign: "left",
-                cursor: "pointer",
-                background: active?.id === t.id ? "#23304d" : "#0f1626"
-              }}
-              onClick={() => openThread(t)}
+              key={thread.id}
+              className={`pill thread-button${active?.id === thread.id ? " active" : ""}`}
+              style={{ textAlign: "left" }}
+              onClick={() => openThread(thread)}
             >
-              {me && (t.a.id === me.id ? t.b.display_name : t.a.display_name)}
+              <span>
+                {me && (thread.a.id === me.id ? thread.b.display_name : thread.a.display_name)}
+                {unreadThreadIds.includes(thread.id) ? " * New" : ""}
+              </span>
             </button>
           ))}
           {!threads.length && <div className="muted">No threads yet. Go to Profiles and click Message.</div>}
         </div>
       </div>
 
-      <div className="card">
+      <div className="card thread-panel">
         <h2 style={{ marginTop: 0 }}>
           {other ? `Chat with ${other.display_name}` : "Messages"}
         </h2>
 
         {active ? (
           <>
-            <div className="card" style={{ background: "#0f1626", borderColor: "#263453" }}>
+            <div className="card message-stream">
               <div className="list">
-                {active.messages.map(m => (
-                  <div key={m.id}>
+                {active.messages.map((message) => (
+                  <div key={message.id} className="message-bubble">
                     <div className="muted" style={{ fontSize: 12 }}>
-                      <b style={{ color: "#e7e9ee" }}>{m.sender.display_name}</b>{" "}
-                      <span>• {new Date(m.created_at).toLocaleString()}</span>
+                      <b style={{ color: "#e7e9ee" }}>{message.sender.display_name}</b>{" "}
+                      <span>* {new Date(message.created_at).toLocaleString()}</span>
                     </div>
-                    <div style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
+                    <div style={{ whiteSpace: "pre-wrap" }}>{message.body}</div>
                   </div>
                 ))}
               </div>

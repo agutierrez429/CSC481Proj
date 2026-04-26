@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, setToken } from "../lib/api";
 import { useNavigate, Link } from "react-router-dom";
+import logoUrl from "../../assets/logo.png";
 
 type LoginErrors = {
-  username?: string;
+  identifier?: string;
   password?: string;
 };
 
@@ -34,8 +35,8 @@ export default function Login() {
   const nav = useNavigate();
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
   const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
-  const [username, setUsername] = useState("alex");
-  const [password, setPassword] = useState("password123");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [googleErr, setGoogleErr] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -43,10 +44,10 @@ export default function Login() {
 
   function validate(u: string, p: string): LoginErrors {
     const next: LoginErrors = {};
-    const trimmedUsername = u.trim();
+    const trimmedIdentifier = u.trim();
 
-    if (!trimmedUsername) next.username = "Username is required.";
-    else if (trimmedUsername.length < 3) next.username = "Username must be at least 3 characters.";
+    if (!trimmedIdentifier) next.identifier = "Username or email is required.";
+    else if (trimmedIdentifier.length < 3) next.identifier = "Enter at least 3 characters.";
 
     if (!p) next.password = "Password is required.";
     else if (p.length < 6) next.password = "Password must be at least 6 characters.";
@@ -57,17 +58,17 @@ export default function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    const trimmedUsername = username.trim();
-    const nextFieldErrs = validate(trimmedUsername, password);
+    const trimmedIdentifier = identifier.trim();
+    const nextFieldErrs = validate(trimmedIdentifier, password);
     setFieldErrs(nextFieldErrs);
     if (Object.keys(nextFieldErrs).length) return;
 
     try {
-      const res = await api.post("/auth/token/", { username: trimmedUsername, password });
+      const res = await api.post("/auth/token/", { username: trimmedIdentifier, password });
       setToken(res.data.access);
       nav("/");
     } catch (e: any) {
-      setErr("Login failed. Check username/password.");
+      setErr(e?.response?.data?.detail || "Login failed. Check username/email and password.");
     }
   }
 
@@ -166,29 +167,44 @@ export default function Login() {
   }, [googleClientId, nav]);
 
   return (
-    <div className="card" style={{ maxWidth: 520, margin: "0 auto" }}>
-      <h2 style={{ marginTop: 0 }}>Log in</h2>
+    <div className="auth-shell page-fade">
+    <div className="card auth-card">
+      <div className="auth-brand auth-brand-centered">
+        <img className="auth-logo" src={logoUrl} alt="" />
+        <div>
+          <h2 style={{ margin: 0 }}>Community Share</h2>
+          <div className="muted">Login to your account</div>
+        </div>
+      </div>
       <form onSubmit={submit} className="list">
         <div>
-          <div className="muted">Username</div>
+          <label className="muted" htmlFor="login-identifier">Username or email</label>
           <input
-            value={username}
+            id="login-identifier"
+            value={identifier}
+            autoComplete="username"
+            placeholder="alex or alex@example.com"
+            required
             onChange={(e) => {
-              setUsername(e.target.value);
-              if (fieldErrs.username) {
-                setFieldErrs((prev) => ({ ...prev, username: undefined }));
+              setIdentifier(e.target.value);
+              if (fieldErrs.identifier) {
+                setFieldErrs((prev) => ({ ...prev, identifier: undefined }));
               }
             }}
           />
-          {fieldErrs.username && (
-            <div className="muted" style={{ color: "#ff8fa3", marginTop: 6 }}>{fieldErrs.username}</div>
+          {fieldErrs.identifier && (
+            <div className="muted" style={{ color: "#ff8fa3", marginTop: 6 }}>{fieldErrs.identifier}</div>
           )}
         </div>
         <div>
-          <div className="muted">Password</div>
+          <label className="muted" htmlFor="login-password">Password</label>
           <input
+            id="login-password"
             type="password"
             value={password}
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            required
             onChange={(e) => {
               setPassword(e.target.value);
               if (fieldErrs.password) {
@@ -201,11 +217,7 @@ export default function Login() {
           )}
         </div>
         {err && <div className="pill" style={{ borderColor: "#ff5471" }}>{err}</div>}
-        <button className="btn" type="submit">Log in</button>
-
-        <div className="auth-divider" aria-hidden="true">
-          <span>or</span>
-        </div>
+        <button className="btn auth-submit" type="submit">Log in</button>
 
         {googleClientId ? (
           <div className="list" style={{ alignItems: "center" }}>
@@ -219,10 +231,19 @@ export default function Login() {
           </div>
         )}
 
-        <div className="muted">
-          No account? <Link to="/register" style={{ textDecoration: "underline" }}>Register</Link>
+        <div className="auth-link-row">
+          <Link to="/password-reset">Forgot password?</Link>
+        </div>
+
+
+        
+
+        <div className="auth-link-row auth-link-row-bordered">
+          <span className="muted">No account?</span>
+          <Link to="/register">Create new account</Link>
         </div>
       </form>
+    </div>
     </div>
   );
 }

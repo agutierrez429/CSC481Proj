@@ -61,3 +61,16 @@ class Message(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class SkillAlert(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="skill_alerts")
+    query = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        unique_together = ("profile", "query")
+
+    def __str__(self):
+        return f"{self.profile.display_name}: {self.query}"

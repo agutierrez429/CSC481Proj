@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
-from .models import Community, Profile, Post, MessageThread, Message
+from .models import Community, Profile, Post, MessageThread, Message, SkillAlert
 
 class CommunitySerializer(serializers.ModelSerializer):
     member_count = serializers.IntegerField(source="members.count", read_only=True)
@@ -17,7 +17,6 @@ class CommunitySerializer(serializers.ModelSerializer):
             "longitude",
             "member_count",
             "post_count",
-            "members",
             "created_at",
         ]
 
@@ -46,6 +45,8 @@ class ProfileSerializer(serializers.ModelSerializer):
             "skill_description",
             "city",
             "state",
+            "latitude",
+            "longitude",
             "community",
             "community_id",
             "profile_picture",
@@ -84,10 +85,21 @@ class ThreadSerializer(serializers.ModelSerializer):
         model = MessageThread
         fields = ["id", "a", "b", "messages", "created_at"]
 
+
+class SkillAlertSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SkillAlert
+        fields = ["id", "query", "created_at"]
+
 class RegisterSerializer(serializers.Serializer):
     username = serializers.CharField()
+    email = serializers.EmailField(required=False, allow_blank=True)
     password = serializers.CharField(min_length=6, write_only=True)
     display_name = serializers.CharField()
     skill_description = serializers.CharField(required=False, allow_blank=True)
     city = serializers.CharField(required=False, allow_blank=True)
     state = serializers.CharField(required=False, allow_blank=True)
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
