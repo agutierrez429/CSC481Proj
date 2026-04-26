@@ -16,6 +16,7 @@ import MyProfile from "./pages/MyProfile";
 import ProfileDetail from "./pages/ProfileDetail";
 import PasswordReset from "./pages/PasswordReset";
 import logoUrl from "../assets/logo.png";
+import "leaflet/dist/leaflet.css";
 
 function Nav() {
   const [token, setAuthToken] = useState(() => getToken());

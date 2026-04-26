@@ -90,13 +90,13 @@ class Command(BaseCommand):
             Post.objects.create(author=ethan, community=ethan.community, content="I can teach you how to code in Python. Message me!")
             Post.objects.create(author=esteban, community=esteban.community, content="Need something hearty to eat or help with assignments, reach out!")
             Post.objects.create(author=jesse, community=jesse.community, content="I can help with mechanical maintenance and computer building. Let me know if you need assistance!")
-            Post.objects.create(author=ant, community = ant.community, content="I just want to play against someone!")
-       
+            Post.objects.create(author=ant, community=ant.community, content="I just want to play against someone!")
+
         # sample thread + messages
         a, b = MessageThread.normalize_pair(alex, maya)
         thread, _ = MessageThread.objects.get_or_create(a=a, b=b)
         if not thread.messages.exists():
-            Message.objects.create(thread=thread, sender=alex, body="Hi Maya—could you review my resume?")
+            Message.objects.create(thread=thread, sender=alex, body="Hi Maya, could you review my resume?")
             Message.objects.create(thread=thread, sender=maya, body="Sure! Send it over and tell me what roles you're applying for.")
 
         self.stdout.write(self.style.SUCCESS("Seed complete. Demo users: alex/maya/sam/alexis/ethan/esteban/jesse/ant (password123)"))
