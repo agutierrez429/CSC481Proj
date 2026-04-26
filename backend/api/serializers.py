@@ -93,8 +93,13 @@ class SkillAlertSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.Serializer):
     username = serializers.CharField()
+    email = serializers.EmailField(required=False, allow_blank=True)
     password = serializers.CharField(min_length=6, write_only=True)
     display_name = serializers.CharField()
     skill_description = serializers.CharField(required=False, allow_blank=True)
     city = serializers.CharField(required=False, allow_blank=True)
     state = serializers.CharField(required=False, allow_blank=True)
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()

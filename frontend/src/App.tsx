@@ -14,6 +14,8 @@ import CommunityFeed from "./pages/CommunityFeed";
 import Messages from "./pages/Messages";
 import MyProfile from "./pages/MyProfile";
 import ProfileDetail from "./pages/ProfileDetail";
+import PasswordReset from "./pages/PasswordReset";
+import logoUrl from "../assets/logo.png";
 
 function Nav() {
   const [token, setAuthToken] = useState(() => getToken());
@@ -92,6 +94,7 @@ function Nav() {
     <div className="nav">
       <div className="inner">
         <Link to="/" className="row" style={{ gap: 8 }}>
+          <img className="nav-logo" src={logoUrl} alt="" />
           <span style={{ fontWeight: 800 }}>Community Share</span>
         </Link>
 
@@ -143,6 +146,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/password-reset" element={<PasswordReset />} />
           <Route path="/profiles" element={<Profiles />} />
           <Route path="/profiles/:id" element={<ProfileDetail />} />
           <Route path="/my-profile" element={<MyProfile />} />

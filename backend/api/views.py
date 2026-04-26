@@ -1,3 +1,4 @@
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.db import transaction
@@ -13,7 +14,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from .models import Community, Profile, Post, MessageThread, Message, SkillAlert
 from .serializers import (
     CommunitySerializer, ProfileSerializer, PostSerializer,
-    ThreadSerializer, MessageSerializer, RegisterSerializer, SkillAlertSerializer
+    ThreadSerializer, MessageSerializer, RegisterSerializer, SkillAlertSerializer,
+    PasswordResetRequestSerializer
 )
 from .permissions import IsSelfProfileOrReadOnly
 from .locations import get_city_coords
@@ -61,14 +63,51 @@ def build_unique_username(email: str, name: str) -> str:
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+def token_obtain(request):
+    identifier = (
+        request.data.get("username")
+        or request.data.get("email")
+        or request.data.get("identifier")
+        or ""
+    ).strip()
+    password = request.data.get("password") or ""
+
+    if not identifier or not password:
+        return Response({"detail": "Username/email and password are required."}, status=400)
+
+    username = identifier
+    if "@" in identifier:
+        user = User.objects.filter(email__iexact=identifier).first()
+        if user:
+            username = user.username
+
+    user = authenticate(request, username=username, password=password)
+    if not user:
+        return Response({"detail": "Login failed. Check username/email and password."}, status=401)
+
+    refresh = RefreshToken.for_user(user)
+    data = {
+        "access": str(refresh.access_token),
+        "refresh": str(refresh),
+    }
+    if hasattr(user, "profile"):
+        data["profile"] = ProfileSerializer(user.profile, context={"request": request}).data
+    return Response(data)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
 def register(request):
     ser = RegisterSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     data = ser.validated_data
     if User.objects.filter(username=data["username"]).exists():
         return Response({"detail": "Username already taken."}, status=400)
+    email = (data.get("email") or "").strip().lower()
+    if email and User.objects.filter(email__iexact=email).exists():
+        return Response({"detail": "Email already registered."}, status=400)
 
-    user = User.objects.create_user(username=data["username"], password=data["password"])
+    user = User.objects.create_user(username=data["username"], email=email, password=data["password"])
     city = data.get("city", "")
     state = data.get("state", "")
     latitude, longitude = get_city_coords(city, state)
@@ -85,6 +124,16 @@ def register(request):
         community=community,
     )
     return Response({"detail": "Registered."}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def password_reset_request(request):
+    ser = PasswordResetRequestSerializer(data=request.data)
+    ser.is_valid(raise_exception=True)
+    return Response({
+        "detail": "If an account exists for that email, password reset instructions will be sent."
+    })
 
 
 @api_view(["POST"])
