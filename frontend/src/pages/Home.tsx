@@ -1,63 +1,247 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api, getToken } from "../lib/api";
 import type { Profile } from "../lib/types";
-import { Link } from "react-router-dom";
+
+function shortSkill(text: string) {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return "No skill description yet.";
+  return trimmed.length > 140 ? `${trimmed.slice(0, 140)}...` : trimmed;
+}
 
 export default function Home() {
-  const [me, setMe] = useState<Profile | null>(null);
+  const nav = useNavigate();
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [meId, setMeId] = useState<number | null>(null);
+  const [searchedQuery, setSearchedQuery] = useState("");
+  const [alertSaving, setAlertSaving] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+
+  const authed = !!getToken();
+
+  async function loadProfiles() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get("/profiles/");
+      setProfiles(res.data);
+    } catch {
+      setError("Could not load skill profiles right now.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadMe() {
+    if (!authed) {
+      setMeId(null);
+      return;
+    }
+    try {
+      const res = await api.get("/auth/me/");
+      setMeId(res.data.id);
+    } catch {
+      setMeId(null);
+    }
+  }
+
+  async function searchProfiles(e: React.FormEvent) {
+    e.preventDefault();
+    const query = q.trim();
+    if (!query) {
+      setSearchedQuery("");
+      setAlertMessage(null);
+      await loadProfiles();
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setAlertMessage(null);
+    setSearchedQuery(query);
+    try {
+      const res = await api.get("/search/", { params: { q: query } });
+      setProfiles(res.data.profiles || []);
+    } catch {
+      setError("Search failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function createAlert() {
+    const query = searchedQuery.trim();
+    if (!query || !authed) return;
+
+    setAlertSaving(true);
+    setAlertMessage(null);
+    try {
+      await api.post("/skill-alerts/", { query });
+      setAlertMessage(`Alert saved for "${query}". We'll keep it on your account for when that skill shows up.`);
+    } catch {
+      setAlertMessage("Could not save your alert right now.");
+    } finally {
+      setAlertSaving(false);
+    }
+  }
 
   useEffect(() => {
-    if (!getToken()) return;
-    api.get("/auth/me/").then(r => setMe(r.data)).catch(() => setMe(null));
+    loadProfiles();
+    loadMe();
   }, []);
 
-  return (
-    <div className="grid2">
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>What is this?</h2>
-        <p className="muted">
-          Community Share is a prototype where people in the same general area can share skills,
-          post updates, and message each other.
-        </p>
-        <div className="row">
-          <Link className="btn" to="/profiles">Browse Profiles</Link>
-          <Link className="btn secondary" to="/communities">Browse Communities</Link>
-        </div>
-      </div>
+  const featured = useMemo(() => {
+    return [...profiles]
+      .filter((profile) => profile.id !== meId)
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.skill_description?.trim())) -
+          Number(Boolean(a.skill_description?.trim()))
+      )
+      .slice(0, 12);
+  }, [meId, profiles]);
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Your status</h2>
-        {me ? (
-          <>
-            <div className="row">
-              <div>
-                <div style={{ fontWeight: 700 }}>{me.display_name}</div>
-                <div className="muted">@{me.user.username}</div>
+  return (
+    <div className="list page-fade">
+      <section className="landing-header">
+        <div>
+          <h1 style={{ margin: 0 }}>Find Skill Sharers Near You</h1>
+          <p className="muted" style={{ margin: "6px 0 0 0" }}>
+            Browse local people sharing practical skills.
+          </p>
+        </div>
+
+        <form className="landing-search" onSubmit={searchProfiles}>
+          <div className="landing-search-field">
+            <label>What skill</label>
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Python tutoring, guitar, resume review..."
+            />
+          </div>
+        </form>
+      </section>
+
+      <section className="list">
+        <div className="row section-title">
+          <h2 style={{ margin: 0 }}>
+            {q.trim() ? `Results for "${q.trim()}"` : "Popular Skill Sharers"}
+          </h2>
+          {!loading && <span className="pill">{featured.length} shown</span>}
+        </div>
+
+        {error && <div className="card">{error}</div>}
+        {loading && <div className="card muted">Loading profiles...</div>}
+
+        {!loading && !error && featured.length === 0 && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>
+              {searchedQuery ? `No matches for "${searchedQuery}"` : "No profiles found yet."}
+            </h3>
+            {searchedQuery ? (
+              <div className="list">
+                <div className="muted">Want an alert for this skill when someone adds it?</div>
+                {authed ? (
+                  <div className="row">
+                    <button className="btn" onClick={createAlert} disabled={alertSaving}>
+                      {alertSaving ? "Saving alert..." : "Set up alert"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="muted">
+                    <Link to="/login" style={{ textDecoration: "underline" }}>
+                      Log in
+                    </Link>{" "}
+                    to save a skill alert.
+                  </div>
+                )}
+                {alertMessage && (
+                  <div
+                    className="pill"
+                    style={{
+                      borderColor: alertMessage.startsWith("Alert saved") ? "#46d68c" : "#ff5471",
+                    }}
+                  >
+                    {alertMessage}
+                  </div>
+                )}
               </div>
-              <div style={{ flex: 1 }} />
-              {me.community && (
-                <span className="pill">
-                  {me.community.city}, {me.community.state}
-                </span>
-              )}
-            </div>
-            <hr />
-            <div className="muted">Skill</div>
-            <div>{me.skill_description || <span className="muted">No skill set yet</span>}</div>
-          </>
-        ) : (
-          <>
-            <p className="muted">Not logged in.</p>
-            <div className="row">
-              <Link className="btn" to="/login">Log in</Link>
-              <Link className="btn secondary" to="/register">Create account</Link>
-            </div>
-            <p className="muted" style={{ marginTop: 12 }}>
-              Tip: run <code>python manage.py seed</code> to get demo users (alex/maya/sam).
-            </p>
-          </>
+            ) : (
+              <div className="muted">Try a different search to find skill sharers near you.</div>
+            )}
+          </div>
         )}
-      </div>
+
+        <div className="discover-grid">
+          {featured.map((profile) => (
+            <article
+              key={profile.id}
+              className="discover-card"
+              style={{ color: "inherit", cursor: "pointer" }}
+              onClick={() => nav(`/profiles/${profile.id}`)}
+            >
+              <div className="discover-avatar" aria-hidden>
+                {profile.display_name.slice(0, 1).toUpperCase()}
+              </div>
+              <div className="discover-body">
+                <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <div>
+                    <h3 style={{ margin: 0 }}>{profile.display_name}</h3>
+                    <div className="muted">@{profile.user.username}</div>
+                  </div>
+                  <span className="pill">
+                    {profile.city || "?"}, {profile.state || "?"}
+                  </span>
+                </div>
+
+                <p className="discover-skill">{shortSkill(profile.skill_description)}</p>
+
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  {profile.community ? (
+                    <Link
+                      className="pill"
+                      to={`/communities/${profile.community.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      View community
+                    </Link>
+                  ) : (
+                    <span className="pill muted">No community</span>
+                  )}
+
+                  {authed && meId !== profile.id ? (
+                    <button
+                      className="btn secondary"
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const thread = await api.post("/threads/with_user/", {
+                          profile_id: profile.id,
+                        });
+                        window.location.href = `/messages?thread=${thread.data.id}`;
+                      }}
+                    >
+                      Message
+                    </button>
+                  ) : (
+                    <Link
+                      className="btn secondary"
+                      to={authed ? "/my-profile" : "/login"}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {authed ? "My profile" : "Log in to message"}
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,27 +1,63 @@
 from django.contrib.auth.models import User
 from django.db.models import Q
+from django.db import transaction
+from django.utils.text import slugify
+from django.conf import settings
 from rest_framework import viewsets, status
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Community, Profile, Post, MessageThread, Message
+from .models import Community, Profile, Post, MessageThread, Message, SkillAlert
 from .serializers import (
     CommunitySerializer, ProfileSerializer, PostSerializer,
-    ThreadSerializer, MessageSerializer, RegisterSerializer
+    ThreadSerializer, MessageSerializer, RegisterSerializer, SkillAlertSerializer
 )
 from .permissions import IsSelfProfileOrReadOnly
+from .locations import get_city_coords
+
 
 def get_or_create_community(city: str, state: str) -> Community | None:
     city = (city or "").strip()
     state = (state or "").strip()
     if not city or not state:
         return None
-    community, _ = Community.objects.get_or_create(
-        city=city, state=state,
-        defaults={"name": f"{city}, {state}"}
+    latitude, longitude = get_city_coords(city, state)
+    community, created = Community.objects.get_or_create(
+        city=city,
+        state=state,
+        defaults={
+            "name": f"{city}, {state}",
+            "latitude": latitude,
+            "longitude": longitude,
+        }
     )
+    if not created and latitude is not None and longitude is not None:
+        changed = False
+        if community.latitude is None:
+            community.latitude = latitude
+            changed = True
+        if community.longitude is None:
+            community.longitude = longitude
+            changed = True
+        if changed:
+            community.save(update_fields=["latitude", "longitude"])
     return community
+
+
+def build_unique_username(email: str, name: str) -> str:
+    base = slugify((email or "").split("@", 1)[0]) or slugify(name) or "googleuser"
+    base = base[:140]
+    username = base
+    suffix = 1
+    while User.objects.filter(username=username).exists():
+        suffix_text = str(suffix)
+        username = f"{base[:150 - len(suffix_text) - 1]}-{suffix_text}"
+        suffix += 1
+    return username
+
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -33,23 +69,107 @@ def register(request):
         return Response({"detail": "Username already taken."}, status=400)
 
     user = User.objects.create_user(username=data["username"], password=data["password"])
-    community = get_or_create_community(data.get("city",""), data.get("state",""))
+    city = data.get("city", "")
+    state = data.get("state", "")
+    latitude, longitude = get_city_coords(city, state)
+    community = get_or_create_community(city, state)
 
     Profile.objects.create(
         user=user,
         display_name=data["display_name"],
-        skill_description=data.get("skill_description",""),
-        city=data.get("city",""),
-        state=data.get("state",""),
+        skill_description=data.get("skill_description", ""),
+        city=city,
+        state=state,
+        latitude=latitude,
+        longitude=longitude,
         community=community,
     )
     return Response({"detail": "Registered."}, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def google_auth(request):
+    credential = (request.data.get("credential") or "").strip()
+    if not credential:
+        return Response({"detail": "Google credential is required."}, status=400)
+    if not settings.GOOGLE_OAUTH_CLIENT_ID:
+        return Response({"detail": "Google sign-in is not configured on the server."}, status=503)
+
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token
+    except ImportError:
+        return Response({"detail": "Google auth support is not installed on the server."}, status=503)
+
+    try:
+        idinfo = id_token.verify_oauth2_token(
+            credential,
+            google_requests.Request(),
+            settings.GOOGLE_OAUTH_CLIENT_ID,
+        )
+    except ValueError:
+        return Response({"detail": "Invalid Google sign-in token."}, status=400)
+
+    if idinfo.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
+        return Response({"detail": "Invalid Google token issuer."}, status=400)
+    if not idinfo.get("email_verified"):
+        return Response({"detail": "Google account email is not verified."}, status=400)
+
+    email = (idinfo.get("email") or "").strip().lower()
+    if not email:
+        return Response({"detail": "Google account did not provide an email."}, status=400)
+
+    display_name = (idinfo.get("name") or email.split("@", 1)[0]).strip()
+
+    with transaction.atomic():
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            user = User.objects.create_user(
+                username=build_unique_username(email, display_name),
+                email=email,
+            )
+        elif not user.email:
+            user.email = email
+            user.save(update_fields=["email"])
+
+        profile, created = Profile.objects.get_or_create(
+            user=user,
+            defaults={
+                "display_name": display_name,
+                "skill_description": "",
+                "city": "",
+                "state": "",
+                "community": None,
+            },
+        )
+
+        if not created and not profile.display_name.strip():
+            profile.display_name = display_name
+            profile.save(update_fields=["display_name"])
+
+    refresh = RefreshToken.for_user(user)
+    return Response({
+        "access": str(refresh.access_token),
+        "refresh": str(refresh),
+        "profile": ProfileSerializer(profile, context={"request": request}).data,
+        "created": created,
+    })
+
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def me(request):
     profile = request.user.profile
-    return Response(ProfileSerializer(profile).data)
+    return Response(ProfileSerializer(profile, context={"request": request}).data)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_account(request):
+    request.user.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class CommunityViewSet(viewsets.ModelViewSet):
     queryset = Community.objects.all()
@@ -60,17 +180,20 @@ class CommunityViewSet(viewsets.ModelViewSet):
             return []
         return [IsAuthenticated()]
 
+
 class ProfileViewSet(viewsets.ModelViewSet):
     queryset = Profile.objects.select_related("user", "community").all()
     serializer_class = ProfileSerializer
     permission_classes = [IsSelfProfileOrReadOnly]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def perform_update(self, serializer):
-        # Auto-assign community based on city/state
         city = serializer.validated_data.get("city", serializer.instance.city)
         state = serializer.validated_data.get("state", serializer.instance.state)
+        latitude, longitude = get_city_coords(city, state)
         community = get_or_create_community(city, state)
-        serializer.save(community=community)
+        serializer.save(community=community, latitude=latitude, longitude=longitude)
+
 
 class PostViewSet(viewsets.ModelViewSet):
     queryset = Post.objects.select_related("author__user", "author__community", "community").all()
@@ -85,12 +208,12 @@ class PostViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         profile = self.request.user.profile
-        # default to user's community if not supplied
         community_id = serializer.validated_data.get("community_id")
         if not community_id and profile.community_id:
             community_id = profile.community_id
         community = Community.objects.get(id=community_id)
         serializer.save(author=profile, community=community)
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -113,9 +236,10 @@ def search(request):
     )[:30]
 
     return Response({
-        "profiles": ProfileSerializer(profiles, many=True).data,
+        "profiles": ProfileSerializer(profiles, many=True, context={"request": request}).data,
         "communities": CommunitySerializer(communities, many=True).data
     })
+
 
 class ThreadViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ThreadSerializer
@@ -123,30 +247,53 @@ class ThreadViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         p = self.request.user.profile
-        return MessageThread.objects.filter(Q(a=p) | Q(b=p)).select_related("a__user","b__user").prefetch_related("messages__sender__user")
+        return MessageThread.objects.filter(Q(a=p) | Q(b=p)).select_related(
+            "a__user", "b__user"
+        ).prefetch_related("messages__sender__user")
 
     @action(detail=False, methods=["POST"])
     def with_user(self, request):
         other_id = request.data.get("profile_id")
         if not other_id:
-            return Response({"detail":"profile_id required"}, status=400)
+            return Response({"detail": "profile_id required"}, status=400)
         mep = request.user.profile
         try:
             other = Profile.objects.get(id=other_id)
         except Profile.DoesNotExist:
-            return Response({"detail":"Profile not found"}, status=404)
+            return Response({"detail": "Profile not found"}, status=404)
 
         a, b = MessageThread.normalize_pair(mep, other)
         thread, _ = MessageThread.objects.get_or_create(a=a, b=b)
-        return Response(ThreadSerializer(thread).data)
+        return Response(ThreadSerializer(thread, context={"request": request}).data)
 
     @action(detail=True, methods=["POST"])
     def send(self, request, pk=None):
         thread = self.get_queryset().filter(id=pk).first()
         if not thread:
-            return Response({"detail":"Thread not found"}, status=404)
+            return Response({"detail": "Thread not found"}, status=404)
         body = (request.data.get("body") or "").strip()
         if not body:
-            return Response({"detail":"Message body required"}, status=400)
+            return Response({"detail": "Message body required"}, status=400)
         msg = Message.objects.create(thread=thread, sender=request.user.profile, body=body)
         return Response(MessageSerializer(msg).data, status=201)
+
+
+class SkillAlertViewSet(viewsets.ModelViewSet):
+    serializer_class = SkillAlertSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "delete"]
+
+    def get_queryset(self):
+        return SkillAlert.objects.filter(profile=self.request.user.profile)
+
+    def create(self, request, *args, **kwargs):
+        query = (request.data.get("query") or "").strip()
+        if not query:
+            return Response({"detail": "query required"}, status=400)
+
+        alert, created = SkillAlert.objects.get_or_create(
+            profile=request.user.profile,
+            query=query,
+        )
+        serializer = self.get_serializer(alert)
+        return Response(serializer.data, status=201 if created else 200)

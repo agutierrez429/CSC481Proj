@@ -3,9 +3,18 @@ export type Community = {
   name: string;
   city: string;
   state: string;
+  latitude: number | null;
+  longitude: number | null;
   member_count: number;
   post_count: number;
   created_at: string;
+};
+
+export type CommunityMember = {
+  id: number;
+  display_name: string;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type Profile = {
@@ -15,7 +24,11 @@ export type Profile = {
   skill_description: string;
   city: string;
   state: string;
+  latitude: number | null;
+  longitude: number | null;
   community: Community | null;
+  profile_picture: string | null;
+  profile_picture_url: string | null;
   created_at: string;
 };
 
@@ -31,6 +44,12 @@ export type Thread = {
   id: number;
   a: Profile;
   b: Profile;
-  messages: { id:number; sender: Profile; body: string; created_at: string }[];
+  messages: { id: number; sender: Profile; body: string; created_at: string }[];
+  created_at: string;
+};
+
+export type SkillAlert = {
+  id: number;
+  query: string;
   created_at: string;
 };

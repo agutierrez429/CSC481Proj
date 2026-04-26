@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
-from .models import Community, Profile, Post, MessageThread, Message
+from .models import Community, Profile, Post, MessageThread, Message, SkillAlert
 
 class CommunitySerializer(serializers.ModelSerializer):
     member_count = serializers.IntegerField(source="members.count", read_only=True)
@@ -8,7 +8,22 @@ class CommunitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Community
-        fields = ["id", "name", "city", "state", "member_count", "post_count", "created_at"]
+        fields = [
+            "id",
+            "name",
+            "city",
+            "state",
+            "latitude",
+            "longitude",
+            "member_count",
+            "post_count",
+            "created_at",
+        ]
+
+class CommunityMemberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Profile
+        fields = ["id", "display_name", "latitude", "longitude"]
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -19,10 +34,31 @@ class ProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     community = CommunitySerializer(read_only=True)
     community_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
+    profile_picture_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
-        fields = ["id", "user", "display_name", "skill_description", "city", "state", "community", "community_id", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "display_name",
+            "skill_description",
+            "city",
+            "state",
+            "latitude",
+            "longitude",
+            "community",
+            "community_id",
+            "profile_picture",
+            "profile_picture_url",
+            "created_at",
+        ]
+
+    def get_profile_picture_url(self, obj):
+        request = self.context.get("request")
+        if obj.profile_picture and request:
+            return request.build_absolute_uri(obj.profile_picture.url)
+        return None
 
 class PostSerializer(serializers.ModelSerializer):
     author = ProfileSerializer(read_only=True)
@@ -48,6 +84,12 @@ class ThreadSerializer(serializers.ModelSerializer):
     class Meta:
         model = MessageThread
         fields = ["id", "a", "b", "messages", "created_at"]
+
+
+class SkillAlertSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SkillAlert
+        fields = ["id", "query", "created_at"]
 
 class RegisterSerializer(serializers.Serializer):
     username = serializers.CharField()

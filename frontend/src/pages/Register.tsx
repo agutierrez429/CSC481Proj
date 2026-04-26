@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { api } from "../lib/api";
 import { useNavigate, Link } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
 
 export default function Register() {
   const nav = useNavigate();
@@ -19,20 +20,29 @@ export default function Register() {
     setForm((f) => ({ ...f, [k]: v }));
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setErr(null); setOk(null);
-    try {
-      await api.post("/auth/register/", form);
+  const mutation = useMutation({
+    mutationFn: (data: typeof form) => api.post("/auth/register/", data),
+    onMutate: () => {
+      setErr(null);
+      setOk(null);
+    },
+    onSuccess: () => {
       setOk("Registered! Now log in.");
       setTimeout(() => nav("/login"), 600);
-    } catch (e: any) {
+    },
+    onError: (e: any) => {
       setErr(e?.response?.data?.detail || "Registration failed.");
-    }
+    },
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    mutation.mutate(form);
   }
 
   return (
-    <div className="card" style={{ maxWidth: 720, margin: "0 auto" }}>
+    <div className="form-shell page-fade">
+    <div className="card">
       <h2 style={{ marginTop: 0 }}>Create account</h2>
       <form onSubmit={submit} className="list">
         <div className="grid2">
@@ -75,6 +85,7 @@ export default function Register() {
           Already have an account? <Link to="/login" style={{ textDecoration: "underline" }}>Log in</Link>
         </div>
       </form>
+    </div>
     </div>
   );
 }

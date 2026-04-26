@@ -1,6 +1,8 @@
 import axios from "axios";
 
-export const API_BASE = "http://127.0.0.1:8000/api";
+const fallbackApiBase = "http://127.0.0.1:8000/api";
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || fallbackApiBase).trim();
+export const AUTH_TOKEN_CHANGED_EVENT = "communityshare:auth-token-changed";
 
 export function getToken() {
   return localStorage.getItem("token");
@@ -9,6 +11,8 @@ export function getToken() {
 export function setToken(token: string | null) {
   if (!token) localStorage.removeItem("token");
   else localStorage.setItem("token", token);
+
+  window.dispatchEvent(new Event(AUTH_TOKEN_CHANGED_EVENT));
 }
 
 export const api = axios.create({

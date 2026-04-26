@@ -4,8 +4,13 @@ import type { Profile } from "../lib/types";
 import SearchBar from "../components/SearchBar";
 import { Link } from "react-router-dom";
 
+type ProfileWithPicture = Profile & {
+  profile_picture?: string | null;
+  profile_picture_url?: string | null;
+};
+
 export default function Profiles() {
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profiles, setProfiles] = useState<ProfileWithPicture[]>([]);
   const [meId, setMeId] = useState<number | null>(null);
   const authed = !!getToken();
 
@@ -15,9 +20,16 @@ export default function Profiles() {
   }
 
   async function loadMe() {
-    if (!authed) return setMeId(null);
-    const res = await api.get("/auth/me/");
-    setMeId(res.data.id);
+    if (!authed) {
+      setMeId(null);
+      return;
+    }
+    try {
+      const res = await api.get("/auth/me/");
+      setMeId(res.data.id);
+    } catch {
+      setMeId(null);
+    }
   }
 
   async function doSearch(q: string) {
@@ -26,37 +38,75 @@ export default function Profiles() {
     setProfiles(res.data.profiles);
   }
 
-  useEffect(() => { loadAll(); loadMe(); }, []);
+  useEffect(() => {
+    loadAll();
+    loadMe();
+  }, []);
+
+  const visibleProfiles = profiles.filter((p) => p.id !== meId);
 
   return (
-    <div className="list">
+    <div className="list page-fade">
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Profiles</h2>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div>
+            <h2 style={{ marginTop: 0 }}>Profiles</h2>
+            {authed && <p className="muted" style={{ marginBottom: 0 }}>Your own profile is available under My Profile.</p>}
+          </div>
+          {authed && <Link className="pill" to="/my-profile">Go to My Profile</Link>}
+        </div>
         <SearchBar onSearch={doSearch} />
         {!authed && <p className="muted">Tip: Log in to message people.</p>}
       </div>
 
-      {profiles.map(p => (
-        <div key={p.id} className="card">
-          <div className="row">
+      {visibleProfiles.map((p) => (
+        <div key={p.id} className="card profile-panel">
+          <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
             <div>
-              <div style={{ fontWeight: 800 }}>{p.display_name}</div>
+              {p.profile_picture_url ? (
+                <img
+                  className="profile-avatar-md"
+                  src={p.profile_picture_url}
+                  alt={`${p.display_name}'s profile`}
+                  style={{
+                    objectFit: "cover",
+                    display: "block",
+                  }}
+                />
+              ) : (
+                <div className="profile-avatar-md">
+                  {p.display_name?.charAt(0).toUpperCase() || "?"}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <Link to={`/profiles/${p.id}`} className="profile-link">
+                {p.display_name}
+              </Link>
               <div className="muted">@{p.user.username}</div>
             </div>
+
             <div style={{ flex: 1 }} />
-            <span className="pill">{p.city || "?"}, {p.state || "?"}</span>
+
+            <span className="pill">
+              {p.city || "?"}, {p.state || "?"}
+            </span>
+
             {p.community && (
               <Link className="pill" to={`/communities/${p.community.id}`}>
-                Community: {p.community.city}, {p.community.state}
+                View community
               </Link>
             )}
           </div>
+
           <hr />
+
           <div className="muted">Skill</div>
           <div>{p.skill_description || <span className="muted">No description</span>}</div>
-
-          {authed && meId !== p.id && (
-            <div className="row" style={{ marginTop: 12 }}>
+          <div className="row" style={{ marginTop: 12 }}>
+            <Link className="btn secondary" to={`/profiles/${p.id}`}>View profile</Link>
+            {authed && (
               <button
                 className="btn"
                 onClick={async () => {
@@ -66,10 +116,14 @@ export default function Profiles() {
               >
                 Message
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       ))}
+
+      {!visibleProfiles.length && (
+        <div className="card muted">No other profiles match your search right now.</div>
+      )}
     </div>
   );
 }

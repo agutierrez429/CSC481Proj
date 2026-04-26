@@ -3,10 +3,21 @@ backend/.venv/
 backend/__pycache__/
 backend/db.sqlite3
 backend/.env
+backend/media/
+backend/profile_pictures/
+backend/package-lock.json
+**/__pycache__/
+*.py[cod]
+*.log
 
 # Node
 frontend/node_modules/
 frontend/dist/
+frontend/.env
+*.tsbuildinfo
+
+# Editor
+.vscode/
 
 # Environment
 .env
