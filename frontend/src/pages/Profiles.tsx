@@ -51,7 +51,11 @@ export default function Profiles() {
         <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h2 style={{ marginTop: 0 }}>Profiles</h2>
-            {authed && <p className="muted" style={{ marginBottom: 0 }}>Your own profile is available under My Profile.</p>}
+            {authed && (
+              <p className="muted" style={{ marginBottom: 0 }}>
+                Your own profile is available under My Profile.
+              </p>
+            )}
           </div>
           {authed && <Link className="pill" to="/my-profile">Go to My Profile</Link>}
         </div>
@@ -84,6 +88,9 @@ export default function Profiles() {
               <Link to={`/profiles/${p.id}`} className="profile-link">
                 {p.display_name}
               </Link>
+              {p.average_rating != null && (
+                <span style={{ marginLeft: 8 }}>{p.average_rating.toFixed(1)} ★</span>
+              )}
               <div className="muted">@{p.user.username}</div>
             </div>
 

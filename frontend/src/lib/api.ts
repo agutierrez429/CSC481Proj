@@ -24,3 +24,16 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+export async function getReviews(profileId: number) {
+  const res = await api.get(`/profiles/${profileId}/reviews/`);
+  return res.data;
+}
+
+export async function createReview(profileId: number, rating: number, comment: string) {
+  const res = await api.post(`/profiles/${profileId}/reviews/`, {
+    rating,
+    comment,
+  });
+  return res.data;
+}

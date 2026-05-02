@@ -26,7 +26,10 @@ export default function CommunityFeed() {
     setMe(res.data);
   }
 
-  useEffect(() => { load(); loadMe(); }, [communityId]);
+  useEffect(() => {
+    load();
+    loadMe();
+  }, [communityId]);
 
   async function createPost() {
     const body = content.trim();
@@ -90,14 +93,23 @@ export default function CommunityFeed() {
       ) : (
         <div className="card community-panel">
           <div className="muted">Log in to post in this community.</div>
-          <Link to="/login" className="btn" style={{ display: "inline-block", marginTop: 10 }}>Log in</Link>
+          <Link to="/login" className="btn" style={{ display: "inline-block", marginTop: 10 }}>
+            Log in
+          </Link>
         </div>
       )}
 
-      {filteredPosts.map(post => (
+      {filteredPosts.map((post) => (
         <div key={post.id} className="card community-panel">
           <div className="row">
-            <div style={{ fontWeight: 800 }}>{post.author.display_name}</div>
+            <div style={{ fontWeight: 800 }}>
+              {post.author.display_name}
+              {post.author.average_rating != null && (
+                <span style={{ marginLeft: 8, fontWeight: 500 }}>
+                  {post.author.average_rating.toFixed(1)} ★
+                </span>
+              )}
+            </div>
             <div className="muted">@{post.author.user.username}</div>
             <div style={{ flex: 1 }} />
             <span className="pill">{new Date(post.created_at).toLocaleString()}</span>
