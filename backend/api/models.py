@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Avg
 
 class Community(models.Model):
     name = models.CharField(max_length=200)
@@ -31,11 +30,6 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.display_name or self.user.username
-    
-    @property
-    def average_rating(self):
-        avg = self.received_reviews.aggregate(avg=Avg("rating"))["avg"]
-        return round(float(avg), 1) if avg is not None else None
 
 class Post(models.Model):
     author = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="posts")
@@ -81,16 +75,11 @@ class SkillAlert(models.Model):
     def __str__(self):
         return f"{self.profile.display_name}: {self.query}"
 
-class Review(models.Model):
-    reviewer = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="given_reviews")
-    reviewee = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="received_reviews")
-    rating = models.DecimalField(max_digits=2, decimal_places=1)
-    comment = models.TextField(blank=True)
+class Comment(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="comments")
+    content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("reviewer", "reviewee")
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.reviewer} -> {self.reviewee} ({self.rating})"
+        ordering = ["created_at"]

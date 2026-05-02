@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
-from .models import Community, Profile, Post, MessageThread, Message, SkillAlert, Review
+from .models import Community, Profile, Post, MessageThread, Message, SkillAlert
+from .models import Community, Profile, Post, Comment, MessageThread, Message, SkillAlert
 
 class CommunitySerializer(serializers.ModelSerializer):
     member_count = serializers.IntegerField(source="members.count", read_only=True)
@@ -35,7 +36,6 @@ class ProfileSerializer(serializers.ModelSerializer):
     community = CommunitySerializer(read_only=True)
     community_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     profile_picture_url = serializers.SerializerMethodField()
-    average_rating = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
@@ -52,7 +52,6 @@ class ProfileSerializer(serializers.ModelSerializer):
             "community_id",
             "profile_picture",
             "profile_picture_url",
-            "average_rating",
             "created_at",
         ]
 
@@ -61,18 +60,24 @@ class ProfileSerializer(serializers.ModelSerializer):
         if obj.profile_picture and request:
             return request.build_absolute_uri(obj.profile_picture.url)
         return None
-    
-    def get_average_rating(self, obj):
-        return obj.average_rating
+
+class CommentSerializer(serializers.ModelSerializer):
+    author = ProfileSerializer(read_only=True)
+    post_id = serializers.IntegerField(write_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ["id", "author", "post_id", "content", "created_at"]
 
 class PostSerializer(serializers.ModelSerializer):
     author = ProfileSerializer(read_only=True)
     community = CommunitySerializer(read_only=True)
     community_id = serializers.IntegerField(write_only=True)
+    comments = CommentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Post
-        fields = ["id", "author", "community", "community_id", "content", "created_at"]
+        fields = ["id", "author", "community", "community_id", "content", "created_at", "comments"]
 
 class MessageSerializer(serializers.ModelSerializer):
     sender = ProfileSerializer(read_only=True)
@@ -108,16 +113,3 @@ class RegisterSerializer(serializers.Serializer):
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
-
-class ReviewSerializer(serializers.ModelSerializer):
-    reviewer = ProfileSerializer(read_only=True)
-
-    class Meta:
-        model = Review
-        fields = ["id", "reviewer", "reviewee", "rating", "comment", "created_at"]
-        read_only_fields = ["reviewer", "reviewee", "created_at"]
-
-    def validate_rating(self, value):
-        if value < 1 or value > 5:
-            raise serializers.ValidationError("Rating must be between 1.0 and 5.0.")
-        return value

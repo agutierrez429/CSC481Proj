@@ -29,7 +29,6 @@ export type Profile = {
   community: Community | null;
   profile_picture: string | null;
   profile_picture_url: string | null;
-  average_rating?: number | null;
   created_at: string;
 };
 
@@ -39,6 +38,7 @@ export type Post = {
   community: Community;
   content: string;
   created_at: string;
+  comments: Comment[];
 };
 
 export type Thread = {
@@ -55,11 +55,9 @@ export type SkillAlert = {
   created_at: string;
 };
 
-export type Review = {
+export type Comment = {
   id: number;
-  reviewer: Profile;
-  reviewee: number;
-  rating: string | number;
-  comment: string;
+  author: Profile;
+  content: string;
   created_at: string;
 };
