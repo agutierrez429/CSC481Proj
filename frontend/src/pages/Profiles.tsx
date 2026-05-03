@@ -89,7 +89,7 @@ export default function Profiles() {
 
             <div style={{ flex: 1 }} />
 
-            <span className="pill">
+            <span className="pill static-pill">
               {p.city || "?"}, {p.state || "?"}
             </span>
 

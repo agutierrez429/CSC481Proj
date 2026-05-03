@@ -1,7 +1,17 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
-export default function SearchBar({ onSearch }: { onSearch: (q: string) => void }) {
-  const [q, setQ] = useState("");
+type SearchBarProps = {
+  onSearch: (q: string) => void;
+  value?: string;
+};
+
+export default function SearchBar({ onSearch, value }: SearchBarProps) {
+  const [q, setQ] = useState(value || "");
+
+  useEffect(() => {
+    setQ(value || "");
+  }, [value]);
+
   return (
     <form
       className="row"

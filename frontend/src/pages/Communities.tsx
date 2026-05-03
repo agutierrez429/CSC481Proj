@@ -3,12 +3,14 @@ import { api } from "../lib/api";
 import type { Community } from "../lib/types";
 import SearchBar from "../components/SearchBar";
 import CommunitiesOverviewMap from "../components/CommunitiesOverviewMap";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 export default function Communities() {
   const [communities, setCommunities] = useState<Community[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchQuery = searchParams.get("q") || "";
   const mapCommunityCount = communities.filter(
     (community) => community.latitude != null && community.longitude != null
   ).length;
@@ -27,13 +29,7 @@ export default function Communities() {
     }
   }
 
-  async function doSearch(q: string) {
-    const query = q.trim();
-    if (!query) {
-      await loadAll();
-      return;
-    }
-
+  async function loadSearch(query: string) {
     setLoading(true);
     setError(null);
     try {
@@ -46,7 +42,23 @@ export default function Communities() {
     }
   }
 
-  useEffect(() => { loadAll(); }, []);
+  function doSearch(q: string) {
+    const query = q.trim();
+    if (query) {
+      setSearchParams({ q: query });
+    } else {
+      setSearchParams({});
+    }
+  }
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query) {
+      loadSearch(query);
+    } else {
+      loadAll();
+    }
+  }, [searchQuery]);
 
   return (
     <div className="list page-fade">
@@ -55,7 +67,7 @@ export default function Communities() {
         <p className="muted" style={{ marginTop: 0 }}>
           Browse local groups by area and explore the people and posts inside each one.
         </p>
-        <SearchBar onSearch={doSearch} />
+        <SearchBar onSearch={doSearch} value={searchQuery} />
       </section>
 
       {error && <div className="card">{error}</div>}
@@ -85,7 +97,9 @@ export default function Communities() {
       {!loading && !error && (
         <section className="list">
           <div className="communities-section-head">
-            <h3 style={{ margin: 0 }}>All Communities</h3>
+            <h3 style={{ margin: 0 }}>
+              {searchQuery ? `Communities matching "${searchQuery}"` : "All Communities"}
+            </h3>
             <span className="pill">{communities.length} shown</span>
           </div>
 

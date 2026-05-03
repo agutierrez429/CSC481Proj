@@ -49,6 +49,12 @@ def get_or_create_community(city: str, state: str) -> Community | None:
     return community
 
 
+def community_coords(community: Community | None) -> tuple[float | None, float | None]:
+    if not community:
+        return None, None
+    return community.latitude, community.longitude
+
+
 def build_unique_username(email: str, name: str) -> str:
     base = slugify((email or "").split("@", 1)[0]) or slugify(name) or "googleuser"
     base = base[:140]
@@ -110,8 +116,8 @@ def register(request):
     user = User.objects.create_user(username=data["username"], email=email, password=data["password"])
     city = data.get("city", "")
     state = data.get("state", "")
-    latitude, longitude = get_city_coords(city, state)
     community = get_or_create_community(city, state)
+    latitude, longitude = community_coords(community)
 
     Profile.objects.create(
         user=user,
@@ -224,6 +230,18 @@ class CommunityViewSet(viewsets.ModelViewSet):
     queryset = Community.objects.all()
     serializer_class = CommunitySerializer
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.action == "list":
+            missing_coords = qs.filter(Q(latitude__isnull=True) | Q(longitude__isnull=True))[:10]
+            for community in missing_coords:
+                latitude, longitude = get_city_coords(community.city, community.state)
+                if latitude is not None and longitude is not None:
+                    community.latitude = latitude
+                    community.longitude = longitude
+                    community.save(update_fields=["latitude", "longitude"])
+        return qs
+
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
             return []
@@ -239,8 +257,8 @@ class ProfileViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         city = serializer.validated_data.get("city", serializer.instance.city)
         state = serializer.validated_data.get("state", serializer.instance.state)
-        latitude, longitude = get_city_coords(city, state)
         community = get_or_create_community(city, state)
+        latitude, longitude = community_coords(community)
         serializer.save(community=community, latitude=latitude, longitude=longitude)
 
 
@@ -273,6 +291,7 @@ def search(request):
 
     profiles = Profile.objects.select_related("user", "community").filter(
         Q(display_name__icontains=q) |
+        Q(user__username__icontains=q) |
         Q(skill_description__icontains=q) |
         Q(city__icontains=q) |
         Q(state__icontains=q)
@@ -281,8 +300,10 @@ def search(request):
     communities = Community.objects.filter(
         Q(city__icontains=q) |
         Q(state__icontains=q) |
-        Q(name__icontains=q)
-    )[:30]
+        Q(name__icontains=q) |
+        Q(members__display_name__icontains=q) |
+        Q(members__user__username__icontains=q)
+    ).distinct()[:30]
 
     return Response({
         "profiles": ProfileSerializer(profiles, many=True, context={"request": request}).data,

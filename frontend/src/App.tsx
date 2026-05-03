@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Routes, Route, Link } from "react-router-dom";
+import { Routes, Route, Link, useLocation, useNavigate } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { AUTH_TOKEN_CHANGED_EVENT, api, getToken } from "./lib/api";
@@ -101,6 +101,7 @@ function Nav() {
 
         <div style={{ flex: 1 }} />
 
+        <Link to="/" className="pill">Home</Link>
         <Link to="/profiles" className="pill">Profiles</Link>
         <Link to="/communities" className="pill">Communities</Link>
         {authed && (
@@ -138,11 +139,45 @@ function Nav() {
   );
 }
 
+function getBackFallback(pathname: string) {
+  if (pathname.startsWith("/profiles/")) return "/profiles";
+  if (pathname.startsWith("/communities/")) return "/communities";
+  if (pathname === "/my-profile") return "/profiles";
+  return "/";
+}
+
+function BackButton() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const authPaths = ["/login", "/register", "/password-reset"];
+
+  if (location.pathname === "/" || authPaths.includes(location.pathname)) return null;
+
+  function goBack() {
+    if (location.key && location.key !== "default") {
+      navigate(-1);
+      return;
+    }
+
+    navigate(getBackFallback(location.pathname), { replace: true });
+  }
+
+  return (
+    <div className="back-button-bar">
+      <button type="button" className="back-button" onClick={goBack} aria-label="Go back">
+        <span className="back-button-icon" aria-hidden="true">&larr;</span>
+        <span>Back</span>
+      </button>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Nav />
       <div className="container">
+        <BackButton />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />

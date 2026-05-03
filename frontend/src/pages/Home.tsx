@@ -184,8 +184,17 @@ export default function Home() {
               style={{ color: "inherit", cursor: "pointer" }}
               onClick={() => nav(`/profiles/${profile.id}`)}
             >
-              <div className="discover-avatar" aria-hidden>
-                {profile.display_name.slice(0, 1).toUpperCase()}
+              <div className="discover-avatar" aria-hidden="true">
+                {profile.profile_picture_url ? (
+                  <img
+                    className="discover-avatar-image"
+                    src={profile.profile_picture_url}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : (
+                  profile.display_name.slice(0, 1).toUpperCase()
+                )}
               </div>
               <div className="discover-body">
                 <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -193,7 +202,7 @@ export default function Home() {
                     <h3 style={{ margin: 0 }}>{profile.display_name}</h3>
                     <div className="muted">@{profile.user.username}</div>
                   </div>
-                  <span className="pill">
+                  <span className="pill static-pill">
                     {profile.city || "?"}, {profile.state || "?"}
                   </span>
                 </div>
