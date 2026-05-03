@@ -11,14 +11,15 @@ from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Community, Profile, Post, MessageThread, Message, SkillAlert
+from .models import Community, Profile, Post, MessageThread, Message, SkillAlert, Review
 from .serializers import (
     CommunitySerializer, ProfileSerializer, PostSerializer,
     ThreadSerializer, MessageSerializer, RegisterSerializer, SkillAlertSerializer,
-    PasswordResetRequestSerializer
+    PasswordResetRequestSerializer, ReviewSerializer
 )
 from .permissions import IsSelfProfileOrReadOnly
 from .locations import get_city_coords
+from rest_framework import generics
 
 
 def get_or_create_community(city: str, state: str) -> Community | None:
@@ -367,3 +368,25 @@ class SkillAlertViewSet(viewsets.ModelViewSet):
         )
         serializer = self.get_serializer(alert)
         return Response(serializer.data, status=201 if created else 200)
+
+class ReviewListCreateView(generics.ListCreateAPIView):
+    serializer_class = ReviewSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        profile_id = self.kwargs["profile_id"]
+        return Review.objects.filter(reviewee_id=profile_id).select_related(
+            "reviewer__user", "reviewer__community", "reviewee__user", "reviewee__community"
+        )
+
+    def perform_create(self, serializer):
+        reviewee_id = self.kwargs["profile_id"]
+        reviewer = self.request.user.profile
+
+        if reviewer.id == reviewee_id:
+            raise serializers.ValidationError("You cannot review yourself.")
+
+        serializer.save(
+            reviewer=reviewer,
+            reviewee_id=reviewee_id,
+        )

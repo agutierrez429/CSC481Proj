@@ -29,6 +29,7 @@ export type Profile = {
   community: Community | null;
   profile_picture: string | null;
   profile_picture_url: string | null;
+  average_rating?: number | null;
   created_at: string;
 };
 
@@ -51,5 +52,14 @@ export type Thread = {
 export type SkillAlert = {
   id: number;
   query: string;
+  created_at: string;
+};
+
+export type Review = {
+  id: number;
+  reviewer: Profile;
+  reviewee: number;
+  rating: string | number;
+  comment: string;
   created_at: string;
 };

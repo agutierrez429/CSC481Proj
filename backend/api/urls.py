@@ -5,7 +5,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from .views import (
     register, google_auth, token_obtain, password_reset_request, me,
     delete_account, search, CommunityViewSet, ProfileViewSet, PostViewSet,
-    ThreadViewSet, SkillAlertViewSet
+    ThreadViewSet, SkillAlertViewSet, ReviewListCreateView
 )
 
 router = DefaultRouter()
@@ -25,4 +25,5 @@ urlpatterns = [
     path("auth/delete/", delete_account),
     path("search/", search),
     path("", include(router.urls)),
+    path("profiles/<int:profile_id>/reviews/", ReviewListCreateView.as_view()),
 ]
