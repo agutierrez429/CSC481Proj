@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
-from .models import Community, Profile, Post, MessageThread, Message, SkillAlert, Review
+from .models import Community, Profile, Post, Comment, MessageThread, Message, SkillAlert, Review
 
 class CommunitySerializer(serializers.ModelSerializer):
     member_count = serializers.IntegerField(source="members.count", read_only=True)
@@ -61,18 +61,27 @@ class ProfileSerializer(serializers.ModelSerializer):
         if obj.profile_picture and request:
             return request.build_absolute_uri(obj.profile_picture.url)
         return None
-    
+
     def get_average_rating(self, obj):
         return obj.average_rating
+
+class CommentSerializer(serializers.ModelSerializer):
+    author = ProfileSerializer(read_only=True)
+    post_id = serializers.IntegerField(write_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ["id", "author", "post_id", "content", "created_at"]
 
 class PostSerializer(serializers.ModelSerializer):
     author = ProfileSerializer(read_only=True)
     community = CommunitySerializer(read_only=True)
     community_id = serializers.IntegerField(write_only=True)
+    comments = CommentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Post
-        fields = ["id", "author", "community", "community_id", "content", "created_at"]
+        fields = ["id", "author", "community", "community_id", "content", "created_at", "comments"]
 
 class MessageSerializer(serializers.ModelSerializer):
     sender = ProfileSerializer(read_only=True)

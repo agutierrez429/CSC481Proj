@@ -12,6 +12,7 @@ export default function CommunityFeed() {
   const [content, setContent] = useState("");
   const [skillFilter, setSkillFilter] = useState("");
   const authed = !!getToken();
+  const [commentDrafts, setCommentDrafts] = useState<Record<number, string>>({});
 
   async function load() {
     const c = await api.get(`/communities/${communityId}/`);
@@ -26,10 +27,7 @@ export default function CommunityFeed() {
     setMe(res.data);
   }
 
-  useEffect(() => {
-    load();
-    loadMe();
-  }, [communityId]);
+  useEffect(() => { load(); loadMe(); }, [communityId]);
 
   async function createPost() {
     const body = content.trim();
@@ -38,6 +36,14 @@ export default function CommunityFeed() {
     setContent("");
     await load();
   }
+
+async function createComment(postId: number) {
+  const body = (commentDrafts[postId] || "").trim();
+  if (!body) return;
+  await api.post("/comments/", { post_id: postId, content: body });
+  setCommentDrafts((prev) => ({ ...prev, [postId]: "" }));
+  await load();
+}
 
   const filteredPosts = useMemo(() => {
     const query = skillFilter.trim().toLowerCase();
@@ -93,33 +99,79 @@ export default function CommunityFeed() {
       ) : (
         <div className="card community-panel">
           <div className="muted">Log in to post in this community.</div>
-          <Link to="/login" className="btn" style={{ display: "inline-block", marginTop: 10 }}>
-            Log in
-          </Link>
+          <Link to="/login" className="btn" style={{ display: "inline-block", marginTop: 10 }}>Log in</Link>
         </div>
       )}
 
       {filteredPosts.map((post) => (
-        <div key={post.id} className="card community-panel">
+  <div key={post.id} className="card community-panel">
+    <div className="row">
+      <div style={{ fontWeight: 800 }}>{post.author.display_name}</div>
+      <div className="muted">@{post.author.user.username}</div>
+      <div style={{ flex: 1 }} />
+      <span className="pill">{new Date(post.created_at).toLocaleString()}</span>
+    </div>
+
+    <div className="muted" style={{ marginTop: 6 }}>
+      Skill: {post.author.skill_description || "No skill description"}
+    </div>
+
+    <div style={{ marginTop: 10, whiteSpace: "pre-wrap" }}>{post.content}</div>
+
+    <div style={{ marginTop: 16, paddingLeft: 18, borderLeft: "2px solid rgba(255,255,255,0.08)" }}>
+      <div className="muted" style={{ marginBottom: 8 }}>
+        Comments
+      </div>
+
+      {post.comments?.map((comment) => (
+        <div
+          key={comment.id}
+          style={{
+            marginBottom: 10,
+            padding: "10px 12px",
+            borderRadius: 10,
+            background: "rgba(255,255,255,0.03)",
+          }}
+        >
           <div className="row">
-            <div style={{ fontWeight: 800 }}>
-              {post.author.display_name}
-              {post.author.average_rating != null && (
-                <span style={{ marginLeft: 8, fontWeight: 500 }}>
-                  {post.author.average_rating.toFixed(1)} ★
-                </span>
-              )}
+            <div style={{ fontWeight: 700, fontSize: 14 }}>{comment.author.display_name}</div>
+            <div className="muted" style={{ fontSize: 13 }}>
+              @{comment.author.user.username}
             </div>
-            <div className="muted">@{post.author.user.username}</div>
             <div style={{ flex: 1 }} />
-            <span className="pill">{new Date(post.created_at).toLocaleString()}</span>
+            <span className="pill">{new Date(comment.created_at).toLocaleString()}</span>
           </div>
-          <div className="muted" style={{ marginTop: 6 }}>
-            Skill: {post.author.skill_description || "No skill description"}
+
+          <div style={{ marginTop: 6, whiteSpace: "pre-wrap", fontSize: 14 }}>
+            {comment.content}
           </div>
-          <div style={{ marginTop: 10, whiteSpace: "pre-wrap" }}>{post.content}</div>
         </div>
       ))}
+
+      {authed ? (
+        <div style={{ marginTop: 12 }}>
+          <textarea
+            value={commentDrafts[post.id] || ""}
+            onChange={(e) =>
+              setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
+            }
+            placeholder="Write a comment..."
+            style={{ minHeight: 70 }}
+          />
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn" onClick={() => createComment(post.id)}>
+              Comment
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="muted" style={{ marginTop: 8 }}>
+          Log in to comment.
+        </div>
+      )}
+    </div>
+  </div>
+))}
 
       {!filteredPosts.length && (
         <div className="card muted">

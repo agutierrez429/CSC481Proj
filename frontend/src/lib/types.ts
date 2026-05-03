@@ -39,6 +39,7 @@ export type Post = {
   community: Community;
   content: string;
   created_at: string;
+  comments: Comment[];
 };
 
 export type Thread = {
@@ -52,6 +53,13 @@ export type Thread = {
 export type SkillAlert = {
   id: number;
   query: string;
+  created_at: string;
+};
+
+export type Comment = {
+  id: number;
+  author: Profile;
+  content: string;
   created_at: string;
 };
 

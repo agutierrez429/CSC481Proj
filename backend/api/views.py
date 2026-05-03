@@ -4,23 +4,21 @@ from django.db.models import Q
 from django.db import transaction
 from django.utils.text import slugify
 from django.conf import settings
-from rest_framework import viewsets, status
+from rest_framework import generics, serializers, viewsets, status
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Community, Profile, Post, MessageThread, Message, SkillAlert, Review
+from .models import Community, Profile, Post, Comment, MessageThread, Message, SkillAlert, Review
 from .serializers import (
-    CommunitySerializer, ProfileSerializer, PostSerializer,
+    CommunitySerializer, ProfileSerializer, PostSerializer, CommentSerializer,
     ThreadSerializer, MessageSerializer, RegisterSerializer, SkillAlertSerializer,
     PasswordResetRequestSerializer, ReviewSerializer
 )
 from .permissions import IsSelfProfileOrReadOnly
 from .locations import get_city_coords
-from rest_framework import generics
-
 
 def get_or_create_community(city: str, state: str) -> Community | None:
     city = (city or "").strip()
@@ -264,7 +262,11 @@ class ProfileViewSet(viewsets.ModelViewSet):
 
 
 class PostViewSet(viewsets.ModelViewSet):
-    queryset = Post.objects.select_related("author__user", "author__community", "community").all()
+    queryset = Post.objects.select_related(
+        "author__user", "author__community", "community"
+    ).prefetch_related(
+        "comments__author__user", "comments__author__community"
+    ).all()
     serializer_class = PostSerializer
 
     def get_queryset(self):
@@ -282,6 +284,22 @@ class PostViewSet(viewsets.ModelViewSet):
         community = Community.objects.get(id=community_id)
         serializer.save(author=profile, community=community)
 
+class CommentViewSet(viewsets.ModelViewSet):
+    queryset = Comment.objects.select_related("author__user", "author__community", "post").all()
+    serializer_class = CommentSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        post_id = self.request.query_params.get("post_id")
+        if post_id:
+            qs = qs.filter(post_id=post_id)
+        return qs
+
+    def perform_create(self, serializer):
+        post_id = serializer.validated_data.get("post_id")
+        post = Post.objects.get(id=post_id)
+        serializer.save(author=self.request.user.profile, post=post)
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -368,6 +386,7 @@ class SkillAlertViewSet(viewsets.ModelViewSet):
         )
         serializer = self.get_serializer(alert)
         return Response(serializer.data, status=201 if created else 200)
+
 
 class ReviewListCreateView(generics.ListCreateAPIView):
     serializer_class = ReviewSerializer

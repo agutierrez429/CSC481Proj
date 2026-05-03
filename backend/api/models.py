@@ -31,7 +31,7 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.display_name or self.user.username
-    
+
     @property
     def average_rating(self):
         avg = self.received_reviews.aggregate(avg=Avg("rating"))["avg"]
@@ -45,6 +45,15 @@ class Post(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+class Comment(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="comments")
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
 
 class MessageThread(models.Model):
     a = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="threads_a")
