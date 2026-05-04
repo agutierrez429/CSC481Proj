@@ -25,6 +25,36 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const status = error?.response?.status;
+    const config = error?.config;
+
+    if (status === 401 && getToken()) {
+      setToken(null);
+    }
+
+    const method = (config?.method || "get").toLowerCase();
+    const url = String(config?.url || "");
+    const shouldRetryPublicGet =
+      status === 401 &&
+      config &&
+      !config._retriedWithoutAuth &&
+      method === "get" &&
+      !url.includes("/auth/me") &&
+      !url.includes("/threads");
+
+    if (shouldRetryPublicGet) {
+      config._retriedWithoutAuth = true;
+      if (config.headers) delete config.headers.Authorization;
+      return api(config);
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export async function getReviews(profileId: number) {
   const res = await api.get(`/profiles/${profileId}/reviews/`);
   return res.data;
@@ -35,5 +65,18 @@ export async function createReview(profileId: number, rating: number, comment: s
     rating,
     comment,
   });
+  return res.data;
+}
+
+export async function updateReview(profileId: number, rating: number, comment: string) {
+  const res = await api.patch(`/profiles/${profileId}/reviews/`, {
+    rating,
+    comment,
+  });
+  return res.data;
+}
+
+export async function getReviewHighlights() {
+  const res = await api.get("/reviews/highlights/");
   return res.data;
 }

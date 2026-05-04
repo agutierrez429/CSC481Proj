@@ -105,9 +105,31 @@ async function createComment(postId: number) {
 
       {filteredPosts.map((post) => (
   <div key={post.id} className="card community-panel">
-    <div className="row">
-      <div style={{ fontWeight: 800 }}>{post.author.display_name}</div>
-      <div className="muted">@{post.author.user.username}</div>
+    <div className="post-author-row">
+      <Link
+        to={`/profiles/${post.author.id}`}
+        className="post-avatar-link"
+        aria-label={`View ${post.author.display_name}'s profile`}
+        title={`View ${post.author.display_name}'s profile`}
+      >
+        {post.author.profile_picture_url ? (
+          <img
+            className="post-avatar-image"
+            src={post.author.profile_picture_url}
+            alt={`${post.author.display_name}'s profile`}
+          />
+        ) : (
+          <span className="post-avatar-fallback">
+            {post.author.display_name?.charAt(0).toUpperCase() || "?"}
+          </span>
+        )}
+      </Link>
+
+      <div className="post-author-meta">
+        <div style={{ fontWeight: 800 }}>{post.author.display_name}</div>
+        <div className="muted">@{post.author.user.username}</div>
+      </div>
+
       <div style={{ flex: 1 }} />
       <span className="pill">{new Date(post.created_at).toLocaleString()}</span>
     </div>

@@ -36,6 +36,7 @@ class ProfileSerializer(serializers.ModelSerializer):
     community_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     profile_picture_url = serializers.SerializerMethodField()
     average_rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
@@ -53,6 +54,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             "profile_picture",
             "profile_picture_url",
             "average_rating",
+            "review_count",
             "created_at",
         ]
 
@@ -64,6 +66,9 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     def get_average_rating(self, obj):
         return obj.average_rating
+
+    def get_review_count(self, obj):
+        return obj.received_reviews.count()
 
 class CommentSerializer(serializers.ModelSerializer):
     author = ProfileSerializer(read_only=True)
@@ -130,3 +135,12 @@ class ReviewSerializer(serializers.ModelSerializer):
         if value < 1 or value > 5:
             raise serializers.ValidationError("Rating must be between 1.0 and 5.0.")
         return value
+
+
+class ReviewHighlightSerializer(serializers.ModelSerializer):
+    reviewer = ProfileSerializer(read_only=True)
+    reviewee = ProfileSerializer(read_only=True)
+
+    class Meta:
+        model = Review
+        fields = ["id", "reviewer", "reviewee", "rating", "comment", "created_at"]

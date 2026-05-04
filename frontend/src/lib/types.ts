@@ -30,6 +30,7 @@ export type Profile = {
   profile_picture: string | null;
   profile_picture_url: string | null;
   average_rating?: number | null;
+  review_count?: number;
   created_at: string;
 };
 
@@ -67,6 +68,15 @@ export type Review = {
   id: number;
   reviewer: Profile;
   reviewee: number;
+  rating: string | number;
+  comment: string;
+  created_at: string;
+};
+
+export type ReviewHighlight = {
+  id: number;
+  reviewer: Profile;
+  reviewee: Profile;
   rating: string | number;
   comment: string;
   created_at: string;

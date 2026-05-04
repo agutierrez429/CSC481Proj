@@ -218,6 +218,34 @@ py -0p
 
 ---
 
+## If Google sign-in says support is not installed
+
+The backend is running outside the virtual environment. Start Django with the backend venv Python:
+
+### Windows
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+
+### Mac
+
+```bash
+cd backend
+source .venv/bin/activate
+python3 manage.py runserver 127.0.0.1:8000
+```
+
+If it still happens, reinstall backend dependencies inside the venv:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+---
+
 # 📦 Features
 
 - Profiles with skill description + general location

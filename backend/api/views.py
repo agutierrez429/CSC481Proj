@@ -4,8 +4,8 @@ from django.db.models import Q
 from django.db import transaction
 from django.utils.text import slugify
 from django.conf import settings
-from rest_framework import generics, serializers, viewsets, status
-from rest_framework.decorators import api_view, permission_classes, action
+from rest_framework import generics, viewsets, status
+from rest_framework.decorators import api_view, permission_classes, authentication_classes, action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -15,9 +15,9 @@ from .models import Community, Profile, Post, Comment, MessageThread, Message, S
 from .serializers import (
     CommunitySerializer, ProfileSerializer, PostSerializer, CommentSerializer,
     ThreadSerializer, MessageSerializer, RegisterSerializer, SkillAlertSerializer,
-    PasswordResetRequestSerializer, ReviewSerializer
+    PasswordResetRequestSerializer, ReviewSerializer, ReviewHighlightSerializer
 )
-from .permissions import IsSelfProfileOrReadOnly
+from .permissions import IsSelfProfileOrReadOnly, LenientReadJWTAuthentication
 from .locations import get_city_coords
 
 def get_or_create_community(city: str, state: str) -> Community | None:
@@ -152,6 +152,7 @@ def google_auth(request):
 
     try:
         from google.auth.transport import requests as google_requests
+        from google.auth.exceptions import TransportError
         from google.oauth2 import id_token
     except ImportError:
         return Response({"detail": "Google auth support is not installed on the server."}, status=503)
@@ -164,6 +165,10 @@ def google_auth(request):
         )
     except ValueError:
         return Response({"detail": "Invalid Google sign-in token."}, status=400)
+    except TransportError:
+        return Response({
+            "detail": "Could not verify Google sign-in right now. Check your internet connection and try again."
+        }, status=503)
 
     if idinfo.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
         return Response({"detail": "Invalid Google token issuer."}, status=400)
@@ -228,6 +233,7 @@ def delete_account(request):
 class CommunityViewSet(viewsets.ModelViewSet):
     queryset = Community.objects.all()
     serializer_class = CommunitySerializer
+    authentication_classes = [LenientReadJWTAuthentication]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -252,6 +258,7 @@ class ProfileViewSet(viewsets.ModelViewSet):
     serializer_class = ProfileSerializer
     permission_classes = [IsSelfProfileOrReadOnly]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+    authentication_classes = [LenientReadJWTAuthentication]
 
     def perform_update(self, serializer):
         city = serializer.validated_data.get("city", serializer.instance.city)
@@ -268,6 +275,7 @@ class PostViewSet(viewsets.ModelViewSet):
         "comments__author__user", "comments__author__community"
     ).all()
     serializer_class = PostSerializer
+    authentication_classes = [LenientReadJWTAuthentication]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -303,6 +311,7 @@ class CommentViewSet(viewsets.ModelViewSet):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@authentication_classes([])
 def search(request):
     q = (request.query_params.get("q") or "").strip()
     if not q:
@@ -388,9 +397,27 @@ class SkillAlertViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=201 if created else 200)
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@authentication_classes([])
+def review_highlights(request):
+    reviews = Review.objects.exclude(comment="").select_related(
+        "reviewer__user",
+        "reviewer__community",
+        "reviewee__user",
+        "reviewee__community",
+    ).order_by("-rating", "-created_at")[:6]
+    return Response(ReviewHighlightSerializer(reviews, many=True, context={"request": request}).data)
+
+
 class ReviewListCreateView(generics.ListCreateAPIView):
     serializer_class = ReviewSerializer
-    permission_classes = [IsAuthenticated]
+    authentication_classes = [LenientReadJWTAuthentication]
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
         profile_id = self.kwargs["profile_id"]
@@ -398,14 +425,40 @@ class ReviewListCreateView(generics.ListCreateAPIView):
             "reviewer__user", "reviewer__community", "reviewee__user", "reviewee__community"
         )
 
-    def perform_create(self, serializer):
+    def create(self, request, *args, **kwargs):
         reviewee_id = self.kwargs["profile_id"]
-        reviewer = self.request.user.profile
+        reviewer = request.user.profile
 
         if reviewer.id == reviewee_id:
-            raise serializers.ValidationError("You cannot review yourself.")
+            return Response({"detail": "You cannot review yourself."}, status=400)
 
-        serializer.save(
-            reviewer=reviewer,
-            reviewee_id=reviewee_id,
-        )
+        if Review.objects.filter(reviewer=reviewer, reviewee_id=reviewee_id).exists():
+            return Response(
+                {"detail": "You've already reviewed this profile. Edit your existing review instead."},
+                status=409,
+            )
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(reviewer=reviewer, reviewee_id=reviewee_id)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=201, headers=headers)
+
+    def patch(self, request, *args, **kwargs):
+        reviewee_id = self.kwargs["profile_id"]
+        reviewer = request.user.profile
+
+        if reviewer.id == reviewee_id:
+            return Response({"detail": "You cannot review yourself."}, status=400)
+
+        review = Review.objects.filter(reviewer=reviewer, reviewee_id=reviewee_id).first()
+        if not review:
+            return Response(
+                {"detail": "You have not reviewed this profile yet."},
+                status=404,
+            )
+
+        serializer = self.get_serializer(review, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

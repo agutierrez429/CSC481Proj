@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
-from api.models import Profile, Community, Post, MessageThread, Message
+from api.models import Profile, Community, Post, MessageThread, Message, Review
 from api.locations import get_city_coords
 
 class Command(BaseCommand):
@@ -91,6 +91,39 @@ class Command(BaseCommand):
             Post.objects.create(author=esteban, community=esteban.community, content="Need something hearty to eat or help with assignments, reach out!")
             Post.objects.create(author=jesse, community=jesse.community, content="I can help with mechanical maintenance and computer building. Let me know if you need assistance!")
             Post.objects.create(author=ant, community=ant.community, content="I just want to play against someone!")
+
+        review_seeds = [
+            (alex, maya, "5.0", "Maya gave clear, specific resume feedback and helped me tighten every bullet."),
+            (sam, maya, "4.8", "Really useful interview prep. The mock questions felt practical."),
+            (ethan, maya, "4.9", "Great advice on tailoring a resume for entry-level tech roles."),
+            (esteban, maya, "4.7", "Fast, thoughtful, and easy to work with."),
+            (maya, ethan, "5.0", "Ethan explained Python in a way that finally made loops click."),
+            (alexis, ethan, "4.8", "Patient tutor and very organized examples."),
+            (jesse, ethan, "4.7", "Helped me debug a small project and understand the fix."),
+            (ant, ethan, "4.6", "Good coding lesson with helpful practice problems."),
+            (maya, alex, "4.7", "Alex is patient and makes beginner guitar feel approachable."),
+            (esteban, alex, "4.5", "Helpful music theory tips and a relaxed teaching style."),
+            (ethan, alex, "4.4", "Good lesson, especially for chord transitions."),
+            (alex, sam, "4.4", "Sam fixed a shelf quickly and explained what went wrong."),
+            (maya, sam, "4.2", "Solid repair help and clear communication."),
+            (sam, alexis, "4.8", "Alexis gave great advice on basic car maintenance."),
+            (jesse, alexis, "4.6", "Helpful, practical mechanic guidance."),
+            (alexis, jesse, "4.3", "Jesse knows his way around PC parts and setup."),
+            (ethan, jesse, "4.1", "Good computer-building help with a few useful maintenance tips."),
+            (ant, esteban, "4.0", "The tutoring was helpful and the meal prep advice was a bonus."),
+            (maya, esteban, "3.8", "Helpful session, though scheduling took a little back and forth."),
+            (alex, ant, "3.7", "Fun match practice and good game tips."),
+        ]
+
+        for reviewer, reviewee, rating, comment in review_seeds:
+            Review.objects.update_or_create(
+                reviewer=reviewer,
+                reviewee=reviewee,
+                defaults={
+                    "rating": rating,
+                    "comment": comment,
+                },
+            )
 
         # sample thread + messages
         a, b = MessageThread.normalize_pair(alex, maya)

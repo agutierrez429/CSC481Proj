@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, createReview, getReviews, getToken } from "../lib/api";
+import { api, createReview, getReviews, getToken, updateReview } from "../lib/api";
 import type { Profile, Review } from "../lib/types";
 
 export default function ProfileDetail() {
@@ -15,6 +15,8 @@ export default function ProfileDetail() {
   const [rating, setRating] = useState(5.0);
   const [comment, setComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [editingReview, setEditingReview] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,29 +71,72 @@ export default function ProfileDetail() {
     loadMe();
   }, [profileId]);
 
+  useEffect(() => {
+    setEditingReview(false);
+    setReviewNotice(null);
+    setRating(5.0);
+    setComment("");
+  }, [profileId]);
+
+  const existingReview = meId
+    ? reviews.find((review) => review.reviewer.id === meId) || null
+    : null;
+  const viewingSelf = profile ? meId === profile.id : false;
+  const showReviewForm = authed && !viewingSelf && (!existingReview || editingReview);
+
   async function handleReviewSubmit() {
     if (!profile) return;
 
     const trimmed = comment.trim();
-    if (rating < 1 || rating > 5) {
-      alert("Rating must be between 1.0 and 5.0");
+    const nextRating = Number(rating);
+    if (!Number.isFinite(nextRating) || nextRating < 1 || nextRating > 5) {
+      setReviewNotice("Rating must be between 1.0 and 5.0.");
       return;
     }
 
     try {
       setSubmittingReview(true);
-      await createReview(profile.id, Number(rating.toFixed(1)), trimmed);
-      setComment("");
-      setRating(5.0);
+      setReviewNotice(null);
+      if (existingReview) {
+        await updateReview(profile.id, Number(nextRating.toFixed(1)), trimmed);
+        setReviewNotice("Your review was updated.");
+      } else {
+        await createReview(profile.id, Number(nextRating.toFixed(1)), trimmed);
+        setReviewNotice("Your review was added.");
+        setComment("");
+        setRating(5.0);
+      }
+      setEditingReview(false);
       await Promise.all([loadProfile(), loadReviews()]);
     } catch (err: any) {
       const detail =
         err?.response?.data?.detail ||
+        err?.response?.data?.rating?.[0] ||
         err?.response?.data?.non_field_errors?.[0] ||
         "Could not submit review.";
-      alert(detail);
+      setReviewNotice(detail);
+      if (err?.response?.status === 409) {
+        await loadReviews();
+      }
     } finally {
       setSubmittingReview(false);
+    }
+  }
+
+  function beginEditReview() {
+    if (!existingReview) return;
+    setRating(Number(existingReview.rating));
+    setComment(existingReview.comment || "");
+    setEditingReview(true);
+    setReviewNotice(null);
+  }
+
+  function cancelEditReview() {
+    setEditingReview(false);
+    setReviewNotice(null);
+    if (!existingReview) {
+      setRating(5.0);
+      setComment("");
     }
   }
 
@@ -110,8 +155,6 @@ export default function ProfileDetail() {
       </div>
     );
   }
-
-  const viewingSelf = meId === profile.id;
 
   return (
     <div className="list page-fade">
@@ -196,9 +239,46 @@ export default function ProfileDetail() {
       <div className="card profile-panel">
         <h3 style={{ marginTop: 0 }}>Reviews</h3>
 
-        {!viewingSelf && authed && (
+        {reviewNotice && (
+          <div className="pill" style={{ marginBottom: 16 }}>
+            {reviewNotice}
+          </div>
+        )}
+
+        {!authed && (
+          <div className="muted" style={{ marginBottom: 16 }}>
+            <Link to="/login" style={{ textDecoration: "underline" }}>
+              Log in
+            </Link>{" "}
+            to leave a review.
+          </div>
+        )}
+
+        {authed && viewingSelf && (
+          <div className="muted" style={{ marginBottom: 16 }}>
+            You cannot review your own profile.
+          </div>
+        )}
+
+        {authed && !viewingSelf && existingReview && !editingReview && (
+          <div className="review-status">
+            <div>
+              <div style={{ fontWeight: 800 }}>You already reviewed this profile.</div>
+              <div className="muted">
+                Your rating: {Number(existingReview.rating).toFixed(1)} ★
+              </div>
+            </div>
+            <button className="btn secondary" onClick={beginEditReview}>
+              Edit review
+            </button>
+          </div>
+        )}
+
+        {showReviewForm && (
           <div style={{ marginBottom: 20 }}>
-            <div className="muted" style={{ marginBottom: 8 }}>Leave a review</div>
+            <div className="muted" style={{ marginBottom: 8 }}>
+              {existingReview ? "Edit your review" : "Leave a review"}
+            </div>
 
             <div className="row" style={{ alignItems: "center", gap: 10, marginBottom: 10 }}>
               <label htmlFor="rating">Rating</label>
@@ -223,15 +303,18 @@ export default function ProfileDetail() {
 
             <div className="row" style={{ marginTop: 10 }}>
               <button className="btn" onClick={handleReviewSubmit} disabled={submittingReview}>
-                {submittingReview ? "Submitting..." : "Submit Review"}
+                {submittingReview
+                  ? "Saving..."
+                  : existingReview
+                    ? "Save Review"
+                    : "Submit Review"}
               </button>
+              {existingReview && (
+                <button className="btn secondary" onClick={cancelEditReview}>
+                  Cancel
+                </button>
+              )}
             </div>
-          </div>
-        )}
-
-        {!authed && (
-          <div className="muted" style={{ marginBottom: 16 }}>
-            Log in to leave a review.
           </div>
         )}
 
@@ -245,6 +328,11 @@ export default function ProfileDetail() {
                   <strong>{review.reviewer.display_name}</strong>
                   <span className="muted">@{review.reviewer.user.username}</span>
                   <span className="pill">{Number(review.rating).toFixed(1)} ★</span>
+                  {review.reviewer.id === meId && !viewingSelf && (
+                    <button type="button" className="pill" onClick={beginEditReview}>
+                      Edit
+                    </button>
+                  )}
                   <div style={{ flex: 1 }} />
                   <span className="pill">
                     {new Date(review.created_at).toLocaleString()}
