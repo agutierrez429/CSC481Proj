@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import Avg
+from django.utils import timezone
 
 class Community(models.Model):
     name = models.CharField(max_length=200)
@@ -28,9 +29,17 @@ class Profile(models.Model):
     community = models.ForeignKey(Community, null=True, blank=True, on_delete=models.SET_NULL, related_name="members")
     profile_picture = models.ImageField(upload_to="profile_pictures/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(default=timezone.now)
 
     def __str__(self):
         return self.display_name or self.user.username
+
+    def save(self, *args, **kwargs):
+        self.updated_at = timezone.now()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"updated_at"}
+        super().save(*args, **kwargs)
 
     @property
     def average_rating(self):

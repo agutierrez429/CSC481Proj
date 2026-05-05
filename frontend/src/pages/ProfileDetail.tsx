@@ -1,7 +1,23 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, createReview, getReviews, getToken, updateReview } from "../lib/api";
+import { API_BASE, api, createReview, getReviews, getToken, updateReview } from "../lib/api";
 import type { Profile, Review } from "../lib/types";
+
+function normalizeProfilePictureUrl(profile: Profile | null) {
+  const rawUrl = profile?.profile_picture_url || profile?.profile_picture;
+  if (!rawUrl) return null;
+  if (/^(https?:|data:|blob:)/i.test(rawUrl)) return rawUrl;
+
+  let apiOrigin = window.location.origin;
+  try {
+    apiOrigin = new URL(API_BASE).origin;
+  } catch {
+    // Keep the current origin for relative API bases.
+  }
+
+  if (rawUrl.startsWith("/")) return `${apiOrigin}${rawUrl}`;
+  return `${apiOrigin}/media/${rawUrl.replace(/^media\//, "")}`;
+}
 
 export default function ProfileDetail() {
   const { id } = useParams();
@@ -19,6 +35,7 @@ export default function ProfileDetail() {
   const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [avatarImageFailed, setAvatarImageFailed] = useState(false);
 
   async function loadProfile() {
     if (!profileId) {
@@ -77,6 +94,12 @@ export default function ProfileDetail() {
     setRating(5.0);
     setComment("");
   }, [profileId]);
+
+  const profilePictureUrl = normalizeProfilePictureUrl(profile);
+
+  useEffect(() => {
+    setAvatarImageFailed(false);
+  }, [profilePictureUrl]);
 
   const existingReview = meId
     ? reviews.find((review) => review.reviewer.id === meId) || null
@@ -165,11 +188,12 @@ export default function ProfileDetail() {
         >
           <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
             <div>
-              {profile.profile_picture_url ? (
+              {profilePictureUrl && !avatarImageFailed ? (
                 <img
                   className="profile-avatar-lg"
-                  src={profile.profile_picture_url}
-                  alt={`${profile.display_name}'s profile`}
+                  src={profilePictureUrl}
+                  alt=""
+                  onError={() => setAvatarImageFailed(true)}
                   style={{
                     objectFit: "cover",
                     display: "block",

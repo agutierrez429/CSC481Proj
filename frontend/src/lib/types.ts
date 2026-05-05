@@ -32,6 +32,7 @@ export type Profile = {
   average_rating?: number | null;
   review_count?: number;
   created_at: string;
+  updated_at?: string;
 };
 
 export type Post = {
@@ -55,6 +56,11 @@ export type SkillAlert = {
   id: number;
   query: string;
   created_at: string;
+};
+
+export type SkillAlertMatch = {
+  alert: SkillAlert;
+  profiles: Profile[];
 };
 
 export type Comment = {

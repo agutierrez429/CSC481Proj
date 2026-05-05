@@ -396,6 +396,36 @@ class SkillAlertViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(alert)
         return Response(serializer.data, status=201 if created else 200)
 
+    @action(detail=False, methods=["GET"], url_path="matches")
+    def matches(self, request):
+        profile = request.user.profile
+        matches = []
+
+        for alert in self.get_queryset():
+            query = alert.query.strip()
+            if not query:
+                continue
+
+            matching_profiles = Profile.objects.select_related("user", "community").filter(
+                skill_description__icontains=query
+            ).exclude(
+                id=profile.id
+            ).filter(
+                Q(created_at__gte=alert.created_at) | Q(updated_at__gte=alert.created_at)
+            ).order_by("-updated_at")[:5]
+
+            if matching_profiles:
+                matches.append({
+                    "alert": SkillAlertSerializer(alert).data,
+                    "profiles": ProfileSerializer(
+                        matching_profiles,
+                        many=True,
+                        context={"request": request},
+                    ).data,
+                })
+
+        return Response(matches)
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])

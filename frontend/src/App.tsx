@@ -4,7 +4,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { AUTH_TOKEN_CHANGED_EVENT, api, getToken } from "./lib/api";
 import { getOtherProfile, getUnreadThreadIds } from "./lib/messageNotifications";
-import type { Profile, Thread } from "./lib/types";
+import {
+  getNewSkillAlertMatches,
+  markSkillAlertMatchNotified,
+} from "./lib/skillAlertNotifications";
+import type { Profile, SkillAlertMatch, Thread } from "./lib/types";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -19,11 +23,19 @@ import logoUrl from "../assets/logo.png";
 import "leaflet/dist/leaflet.css";
 
 function Nav() {
+  const nav = useNavigate();
   const [token, setAuthToken] = useState(() => getToken());
   const authed = !!token;
   const [me, setMe] = useState<Profile | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const notifiedMessageIdsRef = useRef<Record<number, number>>({});
+
+  function skillNotificationBody(profile: Profile) {
+    const skill = (profile.skill_description || "").trim();
+    if (!skill) return `${profile.display_name} has a matching skill.`;
+    const shortSkill = skill.length > 110 ? `${skill.slice(0, 110)}...` : skill;
+    return `${profile.display_name}: ${shortSkill}`;
+  }
 
   async function loadNotifications() {
     if (!authed) {
@@ -34,13 +46,16 @@ function Nav() {
     }
 
     try {
-      const [meRes, threadsRes] = await Promise.all([
+      const [meRes, threadsRes, skillMatchesRes] = await Promise.all([
         api.get("/auth/me/"),
         api.get("/threads/"),
+        api.get("/skill-alerts/matches/"),
       ]);
 
       const nextMe = meRes.data;
       const threads: Thread[] = threadsRes.data;
+      const skillMatches: SkillAlertMatch[] = skillMatchesRes.data;
+      const newSkillAlertMatches = getNewSkillAlertMatches(skillMatches);
       setMe(nextMe);
       const unreadThreadIds = getUnreadThreadIds(threads, nextMe);
       setUnreadCount(unreadThreadIds.length);
@@ -67,6 +82,17 @@ function Nav() {
         new Notification(`New message from ${otherProfile?.display_name || "someone"}`, {
           body: latestMessage.body,
         });
+      });
+
+      newSkillAlertMatches.forEach((match) => {
+        const notification = new Notification(`New match for "${match.query}"`, {
+          body: skillNotificationBody(match.profile),
+        });
+        notification.onclick = () => {
+          window.focus();
+          nav(`/profiles/${match.profile.id}`);
+        };
+        markSkillAlertMatchNotified(match);
       });
     } catch {
       setUnreadCount(0);

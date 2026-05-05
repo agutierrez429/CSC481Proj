@@ -56,13 +56,31 @@ class ProfileSerializer(serializers.ModelSerializer):
             "average_rating",
             "review_count",
             "created_at",
+            "updated_at",
         ]
 
     def get_profile_picture_url(self, obj):
+        if not self._has_profile_picture_file(obj):
+            return None
+
         request = self.context.get("request")
-        if obj.profile_picture and request:
+        if request:
             return request.build_absolute_uri(obj.profile_picture.url)
-        return None
+        return obj.profile_picture.url
+
+    def _has_profile_picture_file(self, obj):
+        if not obj.profile_picture:
+            return False
+        try:
+            return obj.profile_picture.storage.exists(obj.profile_picture.name)
+        except (OSError, ValueError):
+            return False
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self._has_profile_picture_file(instance):
+            data["profile_picture"] = None
+        return data
 
     def get_average_rating(self, obj):
         return obj.average_rating
